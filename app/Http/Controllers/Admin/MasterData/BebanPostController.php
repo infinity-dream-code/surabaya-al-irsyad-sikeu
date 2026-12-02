@@ -40,11 +40,11 @@ class BebanPostController extends Controller
     public function getColumn()
     {
         return [
-            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row'],
-            ['data' => 'thn_masuk', 'name' => 'Tahun Angkatan', 'searchable' => true, 'orderable' => true],
-            ['data' => 'KodeAkun', 'name' => 'Kode', 'searchable' => true, 'orderable' => true],
-            ['data' => 'NamaAkun', 'name' => 'Nama Post', 'searchable' => true, 'orderable' => true],
-            ['data' => 'nominal', 'name' => 'Nominal', 'columnType' => 'currency', 'searchable' => true, 'orderable' => true],
+            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row', 'duplicate' => false],
+            ['data' => 'thn_masuk', 'name' => 'Tahun Angkatan', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'KodeAkun', 'name' => 'Kode', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'NamaAkun', 'name' => 'Nama Post', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'nominal', 'name' => 'Nominal', 'columnType' => 'currency', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
         ];
     }
 
