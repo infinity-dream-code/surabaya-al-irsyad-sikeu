@@ -76,7 +76,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "nmcust",
@@ -84,7 +84,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "CODE02",
@@ -92,7 +92,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "DESC02",
@@ -100,7 +100,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "DESC03",
@@ -108,7 +108,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "BILLNM",
@@ -116,7 +116,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "PAIDST",
@@ -127,7 +127,7 @@ class PotonganTagihanController extends Controller
                 "columnType" => "boolean",
                 "trueVal" => "LUNAS",
                 "falseVal" => "BELUM LUNAS",
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "STCUST",
@@ -135,7 +135,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true,
+                "duplicate" => false,
                 "render" => function ($data) {
                     return $data == 1 ? '1' : '0';
                 }
@@ -147,7 +147,7 @@ class PotonganTagihanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "BILLAM",
@@ -157,7 +157,7 @@ class PotonganTagihanController extends Controller
                 "columnType" => "currency",
                 "className" => "text-end",
                 "exportable" => true,
-                "duplicate" => true
+                "duplicate" => false
             ],
             [
                 "data" => "TOTAL_BILL_CUT",

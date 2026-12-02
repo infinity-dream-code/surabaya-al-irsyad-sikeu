@@ -1442,7 +1442,8 @@ async function getDT(options) {
                         }
                     }
 
-                    const isDuplicate = column.duplicate ?? true;
+                    // Default false: tiap baris utuh (jangan digabung/jamak)
+                    const isDuplicate = column.duplicate ?? false;
                     const columnDef = {
                         data: column.data,
                         name: column.name,
