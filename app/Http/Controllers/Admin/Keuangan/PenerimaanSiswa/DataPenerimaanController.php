@@ -341,13 +341,15 @@ class DataPenerimaanController extends Controller
         $fidBank = (string) ($tagihan->FIDBANK ?? '');
         $h2hCodes = ['1', '2', '3', '4', '5', '6'];
         $isH2h = in_array($fidBank, $h2hCodes, true);
+        $isSaldo = $fidBank === '1140002';
         $billAm = (float) ($tagihan->BILLAM ?? 0);
         $noreff = $tagihan->BILLCD ?: ('REV-' . $tagihan->AA);
-        // Hanya H2H: reversal → kredit saldo VA
-        $creditToSaldo = $isH2h && $billAm > 0;
+        // H2H & bayar dari saldo VA: reversal → kredit saldo kembali
+        $creditToSaldo = ($isH2h || $isSaldo) && $billAm > 0;
+        $metodeKredit = $isH2h ? 'REVERSAL H2H' : 'JURNAL SALDO';
 
         try {
-            $result = DB::connection('DATA_MYSQL')->transaction(function () use ($tagihan, $fidBank, $creditToSaldo, $billAm, $noreff) {
+            $result = DB::connection('DATA_MYSQL')->transaction(function () use ($tagihan, $fidBank, $creditToSaldo, $billAm, $noreff, $metodeKredit) {
                 $affected = DB::connection('DATA_MYSQL')->table('scctbill')
                     ->where('AA', $tagihan->AA)
                     ->where('PAIDST', 1)
@@ -368,7 +370,7 @@ class DataPenerimaanController extends Controller
                         'urut' => $tranUrut,
                         'CUSTID' => $tagihan->CUSTID,
                         'NOREFF' => $noreff,
-                        'METODE' => 'REVERSAL H2H',
+                        'METODE' => $metodeKredit,
                         'FIDBANK' => '1140002',
                         'KDCHANNEL' => 11,
                         'TRXDATE' => now()->format('Y-m-d H:i:s'),
