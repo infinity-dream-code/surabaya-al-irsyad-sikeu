@@ -7,7 +7,6 @@ use App\Models\mst_kelas;
 use App\Models\mst_tagihan;
 use App\Models\mst_thn_aka;
 use App\Models\scctbill;
-use App\Models\scctbill_detail;
 use App\Models\scctcust;
 use App\Models\ValidationMessage;
 use Illuminate\Http\Request;
@@ -167,15 +166,7 @@ class HapusTagihanController extends Controller
             'scctcust.NOCUST',
         ];
 
-        $detailSum = scctbill_detail::query()
-            ->select([
-                'CUSTID',
-                'BILLCD',
-                DB::raw('COALESCE(SUM(BILLAM), 0) AS nominal_detail'),
-            ])
-            ->groupBy('CUSTID', 'BILLCD');
-
-        $select = array_unique(array_merge($whereAny, [
+        $select = [
             'scctbill.AA',
             'scctbill.BILLNM',
             'scctbill.BILLAM',
@@ -190,13 +181,11 @@ class HapusTagihanController extends Controller
             'scctcust.CUSTID',
             'scctcust.NOCUST',
             'scctcust.NMCUST',
-        ]));
+        ];
 
-        $query = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
-            ->leftJoinSub($detailSum, 'bill_detail', function ($join) {
-                $join->on('bill_detail.CUSTID', '=', 'scctbill.CUSTID')
-                    ->on('bill_detail.BILLCD', '=', 'scctbill.BILLCD');
-            })
+        // Tanpa join aggregate scctbill_detail (sangat lambat di data besar)
+        $query = scctbill::query()
+            ->leftJoin('scctcust', 'scctcust.CUSTID', '=', 'scctbill.CUSTID')
             ->where('scctbill.PAIDST', 0)
             ->where('scctbill.FSTSBolehBayar', 1)
             ->where('scctcust.STCUST', 1)
@@ -208,24 +197,22 @@ class HapusTagihanController extends Controller
                     }
                 });
             })
-            ->where(function ($query) use ($filterQuery) {
-                if ($filterQuery) {
-                    $filterQuery($query);
-                }
+            ->when($filterQuery, function ($query) use ($filterQuery) {
+                $filterQuery($query);
             });
 
-        $totalRecords = Cache::remember('total_tagihan_count', 600, function () {
-            return scctbill::where('scctbill.FSTSBolehBayar', 1)
-                ->where('scctbill.PAIDST', 0)
+        $totalRecords = (int) Cache::remember('total_tagihan_count', 600, function () {
+            return scctbill::where('FSTSBolehBayar', 1)
+                ->where('PAIDST', 0)
                 ->count();
         });
 
-        $totalRecordswithFilter = (clone $query)->count();
+        $totalRecordswithFilter = (clone $query)->count('scctbill.AA');
 
-        $records = (clone $query)->orderBy($columnName, $columnSortOrder)
-            ->orderBy('scctbill.AA', 'asc')
+        $records = (clone $query)
             ->select($select)
-            ->addSelect(DB::raw('COALESCE(NULLIF(bill_detail.nominal_detail, 0), scctbill.BILLAM) AS nominal'))
+            ->orderBy($columnName, $columnSortOrder)
+            ->orderBy('scctbill.AA', 'asc')
             ->skip($start)
             ->take($rowperpage)
             ->get()
@@ -234,15 +221,17 @@ class HapusTagihanController extends Controller
                 $item->item_id = $item->AA;
                 $item->nocust = $item->NOCUST;
                 $item->nmcust = $item->NMCUST;
-                $item->billam = $item->nominal;
+                $item->nominal = $item->BILLAM;
+                $item->billam = $item->BILLAM;
                 return $item;
-            })->toArray();
+            })
+            ->toArray();
 
         return response()->json([
             'draw' => $draw,
-            'recordsTotal' => $totalRecords ?? 0,
-            'recordsFiltered' => $totalRecordswithFilter ?? 0,
-            'data' => $records ?? [],
+            'recordsTotal' => $totalRecords,
+            'recordsFiltered' => $totalRecordswithFilter,
+            'data' => $records,
         ]);
     }
 
