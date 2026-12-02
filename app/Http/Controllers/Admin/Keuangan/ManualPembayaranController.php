@@ -50,14 +50,15 @@ class ManualPembayaranController extends Controller
                 'selectName' => 'tagihan[post]',
                 'selectClass' => 'scctbill',
             ],
-            ['data' => 'nocust', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'duplicate' => true],
-            ['data' => 'NUM2ND', 'name' => 'NO. DAFTAR', 'searchable' => true, 'orderable' => true, 'duplicate' => true],
-            ['data' => 'kelas_label', 'name' => 'Kelas', 'searchable' => true, 'orderable' => false, 'duplicate' => true],
-            ['data' => 'NOVA', 'name' => 'NO. VA', 'searchable' => true, 'orderable' => false, 'duplicate' => true, 'columnType' => 'nova_edit'],
-            ['data' => 'nmcust', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'duplicate' => true],
-            ['data' => 'list_nama_akun', 'name' => 'Nama Post', 'columnType' => 'array', 'keyLabel' => false, 'searchable' => true, 'orderable' => false],
-            ['data' => 'BILLAC', 'name' => 'Periode', 'searchable' => true, 'orderable' => true, 'columnType' => 'periode'],
-            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end'],
+            // duplicate false: tiap tagihan 1 baris (jangan digabung/jamak)
+            ['data' => 'nocust', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'NUM2ND', 'name' => 'NO. DAFTAR', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'kelas_label', 'name' => 'Kelas', 'searchable' => true, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'NOVA', 'name' => 'NO. VA', 'searchable' => true, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'nmcust', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'list_nama_akun', 'name' => 'Nama Post', 'columnType' => 'array', 'keyLabel' => false, 'searchable' => true, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'BILLAC', 'name' => 'Periode', 'searchable' => true, 'orderable' => true, 'columnType' => 'periode', 'duplicate' => false],
+            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end', 'duplicate' => false],
             [
                 'data' => null,
                 'name' => 'Nominal Bayar',
@@ -68,6 +69,7 @@ class ManualPembayaranController extends Controller
                 'inputDisabled' => true,
                 'inputPlaceholder' => 'nominal bayar',
                 'excludeFromSelection' => true,
+                'duplicate' => false,
             ],
         ];
     }
