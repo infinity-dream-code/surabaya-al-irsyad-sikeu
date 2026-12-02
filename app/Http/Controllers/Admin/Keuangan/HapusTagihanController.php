@@ -53,73 +53,103 @@ class HapusTagihanController extends Controller
 
     public function getData(Request $request)
     {
-        $draw = $request->get('draw');
-        $start = $request->get("start");
-        $rowperpage = $request->get("length");
-        $columnName_arr = $request->get('columns');
-        $search_arr = $request->get('search');
-
-        $defaultColumn = 'scctbill.PAIDDT';
-        $defaultOrder = 'desc';
-
-        if ($request->has('order')) {
-            $columnIndex_arr = $request->get('order');
-            $columnIndex = $columnIndex_arr[0]['column'];
-            $columnSortOrder = $columnIndex_arr[0]['dir'];
-        } else {
-            $columnIndex = $defaultColumn;
-            $columnSortOrder = $defaultOrder;
+        $draw = (int) $request->get('draw', 1);
+        $start = max(0, (int) $request->get('start', 0));
+        $rowperpage = (int) $request->get('length', 10);
+        if ($rowperpage < 1) {
+            $rowperpage = 10;
         }
 
-        $columnName = $columnName_arr[$columnIndex]['data'];
-        $searchValue = $search_arr['value'];
+        $searchValue = trim((string) data_get($request->get('search'), 'value', ''));
+        $columnName = 'scctbill.FUrutan';
+        $columnSortOrder = 'asc';
 
-        if (!$columnName || $columnName == 'no') {
-            $columnName = $defaultColumn;
-            $columnSortOrder = $defaultOrder;
+        $order = $request->get('order', []);
+        $columns = $request->get('columns', []);
+        if (!empty($order) && is_array($columns)) {
+            $columnIndex = (int) ($order[0]['column'] ?? 0);
+            $requested = $columns[$columnIndex]['data'] ?? null;
+            $sortable = [
+                'nocust' => 'scctcust.NOCUST',
+                'nmcust' => 'scctcust.NMCUST',
+                'CODE02' => 'scctcust.CODE02',
+                'DESC02' => 'scctcust.DESC02',
+                'BILLNM' => 'scctbill.BILLNM',
+                'nominal' => 'scctbill.BILLAM',
+                'BTA' => 'scctbill.BTA',
+                'AA' => 'scctbill.AA',
+            ];
+            if ($requested && isset($sortable[$requested])) {
+                $columnName = $sortable[$requested];
+                $columnSortOrder = strtolower((string) ($order[0]['dir'] ?? 'asc')) === 'desc' ? 'desc' : 'asc';
+            }
         }
 
         $filters = [];
         $filterQuery = null;
 
         $filter = $request->input('filter');
-        if ($filter) {
+        if (is_array($filter)) {
             foreach ($filter as $key => $val) {
-                if (strtolower($val) != 'all' && $val !== null && $val !== '') {
-                    $colName = match ($key) {
-                        'tanggal-pembuatan' => 'scctbill.FTGLTagihan',
-                        'tahun_akademik' => 'scctbill.BTA',
-                        'post' => 'scctbill.BILLNM',
-                        'kelas' => 'scctcust.DESC02',
-                        'siswa' => 'scctcust.nmcust',
-                        default => null
-                    };
-                    if ($key == 'tanggal-pembuatan') {
-                        if (preg_match('/^\d{2}-\d{2}-\d{4} [-\/~] \d{2}-\d{2}-\d{4}$/', $val)) {
-                            $val = preg_replace('/[-\/~]/', '-', $val);
-
-                            list($startDate, $endDate) = explode(' - ', $val);
-                            $startDate = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
-                            $endDate = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
-                            if ($startDate && $endDate) {
-                                ($colName) && $filters[] = [$colName, $startDate, $endDate, 'whereBetween'];
-                            }
-                        }
-                    } elseif ($key == 'siswa') {
-                        $val = is_numeric($val) ? $val : '%' . $val . '%';
-                        $colName = is_numeric($val) ? 'scctcust.nocust' : $colName;
-                        ($colName) && $filters[] = [$colName, 'like', $val];
-                    } else {
-                        ($colName) && $filters[] = [$colName, '=', $val];
+                if (is_array($val)) {
+                    $val = array_values(array_filter($val, fn ($v) => $v !== null && $v !== '' && strtolower((string) $v) !== 'all'));
+                    if (empty($val)) {
+                        continue;
+                    }
+                } else {
+                    if ($val === null || $val === '' || strtolower((string) $val) === 'all') {
+                        continue;
                     }
                 }
-            };
+
+                $colName = match ($key) {
+                    'tanggal-pembuatan' => 'scctbill.FTGLTagihan',
+                    'tahun_akademik' => 'scctbill.BTA',
+                    'post' => 'scctbill.BILLNM',
+                    'kelas' => 'scctcust.DESC02',
+                    'siswa' => 'scctcust.NMCUST',
+                    'angkatan' => 'scctcust.DESC04',
+                    default => null
+                };
+
+                if ($key === 'tanggal-pembuatan' && is_string($val)) {
+                    if (preg_match('/^\d{2}-\d{2}-\d{4} [-\/~] \d{2}-\d{2}-\d{4}$/', $val)) {
+                        $val = preg_replace('/[-\/~]/', '-', $val);
+                        [$startDate, $endDate] = explode(' - ', $val);
+                        $startDate = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+                        $endDate = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+                        if ($startDate && $endDate && $colName) {
+                            $filters[] = [$colName, $startDate, $endDate, 'whereBetween'];
+                        }
+                    }
+                } elseif ($key === 'siswa') {
+                    $raw = is_array($val) ? (string) ($val[0] ?? '') : (string) $val;
+                    if ($raw === '') {
+                        continue;
+                    }
+                    if (is_numeric($raw)) {
+                        $filters[] = ['scctcust.NOCUST', 'like', '%' . $raw . '%'];
+                    } else {
+                        $filters[] = ['scctcust.NMCUST', 'like', '%' . $raw . '%'];
+                    }
+                } elseif ($colName) {
+                    if (is_array($val)) {
+                        $filters[] = [$colName, 'in', $val];
+                    } else {
+                        $filters[] = [$colName, '=', $val];
+                    }
+                }
+            }
 
             if (!empty($filters)) {
                 $filterQuery = function ($query) use ($filters) {
                     foreach ($filters as $filter) {
                         if (count($filter) === 3) {
-                            $query->where($filter[0], $filter[1], $filter[2]);
+                            if (($filter[1] ?? null) === 'in' && is_array($filter[2] ?? null)) {
+                                $query->whereIn($filter[0], $filter[2]);
+                            } else {
+                                $query->where($filter[0], $filter[1], $filter[2]);
+                            }
                         } elseif (count($filter) === 4) {
                             if ($filter[3] == 'whereBetween') {
                                 $query->whereBetween($filter[0], [$filter[1], $filter[2]]);
@@ -133,8 +163,8 @@ class HapusTagihanController extends Controller
         }
 
         $whereAny = [
-            'scctcust.nmcust',
-            'scctcust.nocust',
+            'scctcust.NMCUST',
+            'scctcust.NOCUST',
         ];
 
         $detailSum = scctbill_detail::query()
@@ -158,6 +188,8 @@ class HapusTagihanController extends Controller
             'scctcust.CODE02',
             'scctcust.DESC02',
             'scctcust.CUSTID',
+            'scctcust.NOCUST',
+            'scctcust.NMCUST',
         ]));
 
         $query = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
@@ -168,11 +200,11 @@ class HapusTagihanController extends Controller
             ->where('scctbill.PAIDST', 0)
             ->where('scctbill.FSTSBolehBayar', 1)
             ->where('scctcust.STCUST', 1)
-            ->when(!blank($searchValue), function ($query) use ($whereAny, $searchValue) {
+            ->when($searchValue !== '', function ($query) use ($whereAny, $searchValue) {
                 $query->where(function ($q) use ($whereAny, $searchValue) {
                     $sanitizeSearch = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchValue);
                     foreach ($whereAny as $column) {
-                        $q->orWhere($column, 'like', '%' .$sanitizeSearch . '%');
+                        $q->orWhere($column, 'like', '%' . $sanitizeSearch . '%');
                     }
                 });
             })
@@ -183,8 +215,7 @@ class HapusTagihanController extends Controller
             });
 
         $totalRecords = Cache::remember('total_tagihan_count', 600, function () {
-            return scctbill::select('count(*) as allcount')
-                ->where('scctbill.FSTSBolehBayar', 1)
+            return scctbill::where('scctbill.FSTSBolehBayar', 1)
                 ->where('scctbill.PAIDST', 0)
                 ->count();
         });
@@ -192,25 +223,27 @@ class HapusTagihanController extends Controller
         $totalRecordswithFilter = (clone $query)->count();
 
         $records = (clone $query)->orderBy($columnName, $columnSortOrder)
+            ->orderBy('scctbill.AA', 'asc')
             ->select($select)
             ->addSelect(DB::raw('COALESCE(NULLIF(bill_detail.nominal_detail, 0), scctbill.BILLAM) AS nominal'))
             ->skip($start)
             ->take($rowperpage)
             ->get()
-            ->map(function ($item, $index) {
+            ->map(function ($item) {
                 $item->delete = true;
-                $item->item_id = $item['AA'];
-                $item->CUSTID = $item['CUSTID'];
+                $item->item_id = $item->AA;
+                $item->nocust = $item->NOCUST;
+                $item->nmcust = $item->NMCUST;
                 $item->billam = $item->nominal;
                 return $item;
             })->toArray();
-        $response = array(
-            "draw" => intval($draw),
-            "recordsTotal" => $totalRecords ?? 0,
-            "recordsFiltered" => $totalRecordswithFilter ?? 0,
-            "data" => $records ?? [],
-        );
-        return response()->json($response);
+
+        return response()->json([
+            'draw' => $draw,
+            'recordsTotal' => $totalRecords ?? 0,
+            'recordsFiltered' => $totalRecordswithFilter ?? 0,
+            'data' => $records ?? [],
+        ]);
     }
 
     public function destroy($id, Request $request)
