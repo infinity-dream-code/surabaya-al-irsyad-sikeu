@@ -47,14 +47,14 @@ class SccttranController extends Controller
     public function getColumn()
     {
         return [
-            ['data' => null, 'columnType' => 'row', 'name' => 'No', 'exportable' => true],
-            ['data' => 'NOCUST', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'NOVA', 'name' => 'NO VA', 'exportable' => true],
-            ['data' => 'NMCUST', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'METODE', 'name' => 'Metode', 'orderable' => true, 'exportable' => true],
-            ['data' => 'TRXDATE', 'name' => 'Tanggal Transaksi', 'orderable' => true, 'columnType' => 'timestamp', 'exportable' => true],
-            ['data' => 'DEBET', 'name' => 'Debet', 'orderable' => true, "className" => "dt-right", 'columnType' => 'currency', 'exportable' => true],
-            ['data' => 'KREDIT', 'name' => 'Kredit', 'orderable' => true, "className" => "dt-right", 'columnType' => 'currency', 'exportable' => true],
+            ['data' => null, 'columnType' => 'row', 'name' => 'No', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NOCUST', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NOVA', 'name' => 'NO VA', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NMCUST', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'METODE', 'name' => 'Metode', 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'TRXDATE', 'name' => 'Tanggal Transaksi', 'orderable' => true, 'columnType' => 'timestamp', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'DEBET', 'name' => 'Debet', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'KREDIT', 'name' => 'Kredit', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'exportable' => true, 'duplicate' => false],
         ];
     }
 

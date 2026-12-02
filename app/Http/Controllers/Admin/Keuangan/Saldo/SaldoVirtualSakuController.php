@@ -421,11 +421,11 @@ class SaldoVirtualSakuController extends Controller
     public function getColumnTran()
     {
         return [
-            ['data' => null, 'columnType' => 'row', 'name' => 'No'],
-            ['data' => 'METODE', 'name' => 'Metode', 'orderable' => true],
-            ['data' => 'TRXDATE', 'name' => 'Tanggal Transaksi', 'orderable' => true, 'columnType' => 'timestamp'],
-            ['data' => 'DEBET', 'name' => 'Debet', 'orderable' => true, "className" => "dt-right", 'columnType' => 'currency'],
-            ['data' => 'KREDIT', 'name' => 'Kredit', 'orderable' => true, "className" => "dt-right", 'columnType' => 'currency'],
+            ['data' => null, 'columnType' => 'row', 'name' => 'No', 'duplicate' => false],
+            ['data' => 'METODE', 'name' => 'Metode', 'orderable' => true, 'duplicate' => false],
+            ['data' => 'TRXDATE', 'name' => 'Tanggal Transaksi', 'orderable' => true, 'columnType' => 'timestamp', 'duplicate' => false],
+            ['data' => 'DEBET', 'name' => 'Debet', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'duplicate' => false],
+            ['data' => 'KREDIT', 'name' => 'Kredit', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'duplicate' => false],
         ];
     }
 
