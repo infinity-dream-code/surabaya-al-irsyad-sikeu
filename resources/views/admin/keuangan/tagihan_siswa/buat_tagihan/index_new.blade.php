@@ -196,7 +196,7 @@
                         <div class="col order-6">
                             <div class="row d-flex align-items-center">
                                 <div class="col-3">
-                                    <label class="form-label required" for="bulan">
+                                    <label class="form-label" id="label_bulan" for="bulan">
                                         Bulan
                                     </label>
                                 </div>
@@ -588,8 +588,14 @@
                     errorAlert('Nama Tagihan wajib dipilih (contoh: SPP). Detail akun dipilih di tabel bawah.');
                     return;
                 }
-                if (!$('#bulan').val() || !$('#fungsi').val()) {
-                    errorAlert('Bulan wajib dipilih agar Nama Tagihan tersusun (contoh: SPP Mei).');
+                // Bulan wajib hanya untuk SPP → "SPP Mei". Selain SPP boleh kosong.
+                if (isSppTagihan() && !$('#bulan').val()) {
+                    errorAlert('Bulan wajib dipilih untuk tagihan SPP (contoh: SPP Mei).');
+                    return;
+                }
+                createPeriode();
+                if (!$('#fungsi').val()) {
+                    errorAlert('Periode tidak valid. Pastikan Tahun Pelajaran terisi.');
                     return;
                 }
 
@@ -800,6 +806,7 @@
 
             $('#nama_tagihan').on('change', function (e) {
                 syncBulanFromNamaTagihan();
+                syncBulanRequired();
                 createPeriode()
             })
 
@@ -807,8 +814,22 @@
                 createPeriode()
             })
 
+            syncBulanRequired();
             createPeriode()
         });
+
+        function isSppTagihan() {
+            return String($('#nama_tagihan').val() || '').trim().toUpperCase() === 'SPP';
+        }
+
+        function syncBulanRequired() {
+            const $label = $('#label_bulan');
+            if (isSppTagihan()) {
+                $label.addClass('required');
+            } else {
+                $label.removeClass('required');
+            }
+        }
 
         function syncBulanFromNamaTagihan() {
             const bulanDariNama = {
@@ -846,11 +867,14 @@
             }
             let partedTahunPelajaram = partTahunPelajaran[0].split("/");
 
-            // Jangan auto isi dari bulan sekarang. Harus pilih Bulan (atau tertanam di nama tagihan).
+            // SPP: pakai Bulan yang dipilih. Non-SPP tanpa Bulan: fallback bulan sekarang untuk BILLAC saja.
             let periodeBulan = String($('#bulan').val() || '');
             if (!periodeBulan) {
-                fungsi.val('');
-                return;
+                if (isSppTagihan()) {
+                    fungsi.val('');
+                    return;
+                }
+                periodeBulan = String(new Date().getMonth() + 1).padStart(2, '0');
             }
 
             if (periodeBulan < 7) {
