@@ -39,81 +39,56 @@ class ExportImportDataController extends Controller
     public function getColumn()
     {
         return [
-            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row'],
-            ['data' => 'nis', 'name' => 'NIS', 'searchable' => false, 'orderable' => false],
-            ['data' => 'nodaftar', 'name' => 'No Pend', 'searchable' => false, 'orderable' => false],
-//            ['data' => 'NOVA', 'name' => 'NO VA'],
-            ['data' => 'name', 'name' => 'NAMA', 'searchable' => false, 'orderable' => false],
-            ['data' => 'status', 'name' => 'Status', 'searchable' => true, 'orderable' => true, 'columnType' => 'importstatus'],
-            ['data' => 'keterangan', 'name' => 'Keterangan', 'searchable' => true, 'orderable' => true],
-            ['data' => 'unit', 'name' => 'Unit', 'searchable' => false, 'orderable' => false],
-            ['data' => 'kelas', 'name' => 'Kelas', 'searchable' => false, 'orderable' => false],
-            ['data' => 'kelompok', 'name' => 'Kelompok', 'searchable' => false, 'orderable' => false],
-            ['data' => 'angkatan', 'name' => 'Angkatan', 'searchable' => false, 'orderable' => false],
-            ['data' => 'gender', 'name' => 'Jenis Kelamin', 'searchable' => false, 'orderable' => false],
-            ['data' => 'ortu', 'name' => 'Ortu / Wali', 'searchable' => false, 'orderable' => false],
-            ['data' => 'alamat', 'name' => 'Alamat', 'searchable' => false, 'orderable' => false],
-            ['data' => 'no_wa', 'name' => 'No WA', 'searchable' => false, 'orderable' => false],
+            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row', 'duplicate' => false],
+            ['data' => 'nis', 'name' => 'NIS', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'nodaftar', 'name' => 'No Pend', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'name', 'name' => 'NAMA', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'status', 'name' => 'Status', 'searchable' => true, 'orderable' => true, 'columnType' => 'importstatus', 'duplicate' => false],
+            ['data' => 'keterangan', 'name' => 'Keterangan', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'unit', 'name' => 'Unit', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'kelas', 'name' => 'Kelas', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'kelompok', 'name' => 'Kelompok', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'angkatan', 'name' => 'Angkatan', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'gender', 'name' => 'Jenis Kelamin', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'ortu', 'name' => 'Ortu / Wali', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'alamat', 'name' => 'Alamat', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
+            ['data' => 'no_wa', 'name' => 'No WA', 'searchable' => false, 'orderable' => false, 'duplicate' => false],
         ];
     }
 
     public function getData(Request $request)
     {
-        $draw = $request->get('draw');
-        $start = $request->get('start');
-        $rowperpage = $request->get('length');
-
-        $columnName_arr = $request->get('columns');
-        $search_arr = $request->get('search');
-
-        $defaultColumn = 'scctcust.nocust';
-        $defaultOrder = 'asc';
-
-        if ($request->has('order')) {
-            $columnIndex_arr = $request->get('order');
-            $columnIndex = $columnIndex_arr[0]['column'];
-            $columnSortOrder = $columnIndex_arr[0]['dir'];
-        } else {
-            $columnIndex = $defaultColumn;
-            $columnSortOrder = $defaultOrder;
+        $draw = (int) $request->get('draw', 1);
+        $start = max(0, (int) $request->get('start', 0));
+        $rowperpage = (int) $request->get('length', 10);
+        if ($rowperpage < 1) {
+            $rowperpage = 10;
         }
 
-        $columnName = $columnName_arr[$columnIndex]['data'];
-        $searchValue = $search_arr['value'];
+        $searchValue = trim((string) data_get($request->get('search'), 'value', ''));
+        $cachedData = collect(Cache::get($this->cacheKey, []));
 
-        if (!$columnName || $columnName == 'no') {
-            $columnName = $defaultColumn;
-            $columnSortOrder = $defaultOrder;
+        if ($searchValue !== '') {
+            $needle = mb_strtolower($searchValue);
+            $cachedData = $cachedData->filter(function ($item) use ($needle) {
+                $hay = mb_strtolower(implode(' ', [
+                    (string) ($item['nis'] ?? ''),
+                    (string) ($item['nodaftar'] ?? ''),
+                    (string) ($item['nama'] ?? ''),
+                    (string) ($item['keterangan'] ?? ''),
+                    (string) ($item['unit'] ?? ''),
+                    (string) ($item['kelas'] ?? ''),
+                ]));
+                return str_contains($hay, $needle);
+            })->values();
         }
 
-        $filters = [];
-        $filterQuery = null;
-
-        $cachedData = collect(Cache::get($this->cacheKey) ?? []);
+        $total = $cachedData->count();
         $paginatedData = $cachedData->slice($start, $rowperpage)->values();
 
-
-        $nisList = collect($cachedData)->pluck('nis')->toArray();
-        $nisCount = count($cachedData);
-
-        $whereAny = [
-            'scctcust.NMCUST',
-            'scctcust.NOCUST',
-        ];
-
-        $select = array_unique(array_merge($whereAny, [
-            'scctcust.NUM2ND',
-            'scctcust.CODE02',
-            'scctcust.DESC02',
-            'scctcust.DESC03',
-            'scctcust.DESC04',
-
-        ]));
-
-        $records = collect($paginatedData)->map(function ($item) {
-            $nis = $item['nis'];
+        $records = $paginatedData->map(function ($item) {
             return [
-                'nis' => $nis,
+                'nis' => $item['nis'] ?? null,
                 'nodaftar' => $item['nodaftar'] ?? null,
                 'name' => $item['nama'] ?? null,
                 'unit' => $item['unit'] ?? null,
@@ -125,17 +100,16 @@ class ExportImportDataController extends Controller
                 'alamat' => $item['alamat'] ?? null,
                 'no_wa' => $item['no_wa'] ?? null,
                 'status' => $item['status'] ?? 0,
-                'keterangan' => $item['keterangan'],
+                'keterangan' => $item['keterangan'] ?? null,
             ];
-        });
+        })->all();
 
-        $response = array(
-            'draw' => intval($draw),
-            'recordsTotal' => $nisCount,
-            'recordsFiltered' => $nisCount,
+        return response()->json([
+            'draw' => $draw,
+            'recordsTotal' => $total,
+            'recordsFiltered' => $total,
             'data' => $records,
-        );
-        return response()->json($response);
+        ]);
     }
 
     public function store(Request $request)
