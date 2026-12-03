@@ -51,10 +51,10 @@ class MasterKelasController extends Controller
     public function getColumn()
     {
         return [
-            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row'],
-            ['data' => 'unit', 'name' => 'Unit', 'searchable' => true, 'orderable' => true],
-            ['data' => 'jenjang', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true],
-            ['data' => 'kelas', 'name' => 'Kelompok', 'searchable' => true, 'orderable' => true],
+            ['data' => null, 'name' => 'no', 'className' => 'text-center', 'columnType' => 'row', 'duplicate' => false],
+            ['data' => 'unit', 'name' => 'Unit', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'jenjang', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
+            ['data' => 'kelas', 'name' => 'Kelompok', 'searchable' => true, 'orderable' => true, 'duplicate' => false],
             [
                 'data' => 'delete',
                 'name' => '',
@@ -65,9 +65,9 @@ class MasterKelasController extends Controller
                 'buttonText' => 'Hapus',
                 'buttonClass' => 'btn btn-sm btn-danger btn-hapus',
                 'buttonLink' => '#modal-delete',
-                'buttonIcon' => 'ri-delete-bin-line me-2'
+                'buttonIcon' => 'ri-delete-bin-line me-2',
+                'duplicate' => false,
             ],
-
         ];
     }
 
