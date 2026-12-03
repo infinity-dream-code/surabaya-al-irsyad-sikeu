@@ -303,17 +303,10 @@ class BuatTagihanController extends Controller
             return response()->json(['message' => 'Jumlah tagihan yang dipilih tidak sesuai dengan jumlah data, silahkan muat ulang halaman!'], 422);
         }
 
-        // BILLNM = Nama Tagihan (+ bulan hanya jika dipilih), mis. "SPP Mei"
+        // BILLNM = Nama Tagihan (+ bulan), mis. "SPP Mei"
         // Detail akun (mis. "Testing") tetap di scctbill_detail.KodePost
-        // Bulan wajib hanya untuk SPP; selain SPP boleh kosong → BILLNM tanpa nama bulan
-        $bulanKode = $request->input('bulan');
+        $bulanKode = $request->input('bulan') ?: substr((string) $request->fungsi, 4, 2);
         $baseNama = $this->resolveBillNmBase($request);
-        if ($baseNama === '') {
-            return response()->json(['message' => 'Nama tagihan wajib diisi'], 422);
-        }
-        if (mb_strtoupper(trim($baseNama)) === 'SPP' && blank($bulanKode)) {
-            return response()->json(['message' => 'Bulan wajib dipilih untuk tagihan SPP'], 422);
-        }
         $billNm = BillNamaHelper::compose($baseNama, $bulanKode);
         if ($billNm === '') {
             return response()->json(['message' => 'Nama tagihan wajib diisi'], 422);
