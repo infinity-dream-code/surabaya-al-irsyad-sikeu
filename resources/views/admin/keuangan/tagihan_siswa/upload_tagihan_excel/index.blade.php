@@ -5,6 +5,19 @@
     <link rel="stylesheet" href="{{asset('main/libs/datatables-responsive-bs5/responsive.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/datatables-buttons-bs5/buttons.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/select2/select2.min.css')}}">
+    <style>
+        #filterForm .select2-container { width: 100% !important; }
+        #filterForm .select2-container--default .select2-selection--single,
+        #filterForm .form-control-sm {
+            min-height: 31px;
+        }
+        #filterForm .select2-container--default .select2-selection--multiple {
+            min-height: 31px;
+        }
+        #filterForm .form-label {
+            white-space: nowrap;
+        }
+    </style>
 @endsection
 @section('content')
     <h3 class="page-heading d-flex text-gray-900 fw-bold flex-column justify-content-center my-0">
@@ -49,15 +62,15 @@
             <form id="filterForm">
                 <fieldset class="form-fieldset">
                     <h5>Filter</h5>
-                    <div class="row row-cols-lg-2 row-cols-1 row-gap-5">
-                        <div class="col">
-                            <div class="row d-flex align-items-center">
-                                <div class="col-3">
-                                    <label class="required form-label text-capitalize" for="tahun_pelajaran">
+                    <div class="row g-3">
+                        <div class="col-lg-6">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-4 col-lg-3">
+                                    <label class="required form-label mb-0" for="tahun_pelajaran">
                                         Tahun Pelajaran
                                     </label>
                                 </div>
-                                <div class="col">
+                                <div class="col-md-8 col-lg-9">
                                     <select class="form-select form-select-sm" id="tahun_pelajaran"
                                             name="tahun_pelajaran" data-width="100%"
                                             data-control="select2"
@@ -74,15 +87,15 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col">
-                            <div class="row d-flex align-items-center">
-                                <div class="col-3">
-                                    <label class="form-label text-capitalize" for="tagihan">
-                                        tagihan
+                        <div class="col-lg-6">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-4 col-lg-3">
+                                    <label class="form-label mb-0" for="tagihan">
+                                        Tagihan
                                     </label>
                                 </div>
-                                <div class="col">
-                                    <select class="form-select" id="tagihan" name="tagihan"
+                                <div class="col-md-8 col-lg-9">
+                                    <select class="form-select form-select-sm" id="tagihan" name="tagihan"
                                             data-control="select2" data-placeholder="Pilih tagihan">
                                         @isset($tagihan)
                                             @foreach($tagihan as $item)
@@ -96,15 +109,15 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col">
-                            <div class="row d-flex align-items-center">
-                                <div class="col-3">
-                                    <label class="form-label text-capitalize" for="post">
-                                        post
+                        <div class="col-lg-6">
+                            <div class="row g-2 align-items-start">
+                                <div class="col-md-4 col-lg-3">
+                                    <label class="form-label mb-0 pt-1" for="post">
+                                        Post
                                     </label>
                                 </div>
-                                <div class="col">
-                                    <select class="form-select" id="post" name="post[]" multiple
+                                <div class="col-md-8 col-lg-9">
+                                    <select class="form-select form-select-sm" id="post" name="post[]" multiple
                                             data-control="select2" data-placeholder="Pilih post (bisa lebih dari satu)">
                                         @isset($post)
                                             @foreach($post as $item)
@@ -118,28 +131,26 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col">
-                            <div class="row d-flex align-items-center">
-                                <div class="col-3">
-                                    <label class="form-label text-capitalize" for="fungsi">
+                        <div class="col-lg-6">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-4 col-lg-3">
+                                    <label class="form-label mb-0" for="fungsi">
                                         Periode
                                     </label>
                                 </div>
-                                <div class="col">
-                                    <input class="form-control" id="fungsi" name="fungsi"
+                                <div class="col-md-8 col-lg-9">
+                                    <input class="form-control form-control-sm" id="fungsi" name="fungsi"
                                            placeholder="" readonly>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    <div class="row pt-5">
-                        <div class="d-flex justify-content-center justify-content-md-end gap-4">
-                            <button type="button" class="btn btn-whatsapp" data-bs-toggle="modal"
-                                    data-bs-target="#modal-import" title="Buat Data">
-                                <span class="ri-file-excel-2-line me-2"></span>
-                                Import Data Tagihan Siswa
-                            </button>
-                        </div>
+                    <div class="d-flex justify-content-end pt-3">
+                        <button type="button" class="btn btn-sm btn-whatsapp" data-bs-toggle="modal"
+                                data-bs-target="#modal-import" title="Buat Data">
+                            <span class="ri-file-excel-2-line me-2"></span>
+                            Import Data Tagihan Siswa
+                        </button>
                     </div>
                 </fieldset>
             </form>
