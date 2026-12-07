@@ -500,7 +500,20 @@ class SaldoVirtualAccountController extends Controller
             'sccttran.METODE',
         ];
 
-        $billNmSub = '(SELECT BILLNM FROM scctbill WHERE scctbill.BILLCD = sccttran.NOREFF ORDER BY scctbill.AA DESC LIMIT 1)';
+        // FROM SALDO: NOREFF = BILLCD; FROM INVOICE (H2H): NOREFF = TRANSNO invoice
+        $billNmSub = "COALESCE(
+            (SELECT BILLNM FROM scctbill WHERE scctbill.BILLCD = sccttran.NOREFF ORDER BY scctbill.AA DESC LIMIT 1),
+            (SELECT GROUP_CONCAT(DISTINCT BILLNM ORDER BY scctbill.AA SEPARATOR ', ')
+             FROM scctbill
+             WHERE scctbill.TRANSNO = sccttran.NOREFF
+               AND scctbill.CUSTID = sccttran.CUSTID),
+            (SELECT GROUP_CONCAT(DISTINCT BILLNM ORDER BY scctbill.AA SEPARATOR ', ')
+             FROM scctbill
+             WHERE scctbill.TRANSNO = sccttran.TRANSNO
+               AND scctbill.CUSTID = sccttran.CUSTID
+               AND sccttran.TRANSNO IS NOT NULL
+               AND TRIM(sccttran.TRANSNO) <> '')
+        )";
 
         $select = [
             'sccttran.METODE',
@@ -560,8 +573,6 @@ class SaldoVirtualAccountController extends Controller
                     $item->KETERANGAN = 'Cut Off';
                 } elseif (str_contains($metode, 'REVERSAL')) {
                     $item->KETERANGAN = 'Reversal';
-                } elseif (str_contains($metode, 'FROM INVOICE') || str_contains($metode, 'FROM SALDO')) {
-                    $item->KETERANGAN = 'Pembayaran Tagihan';
                 } else {
                     $item->KETERANGAN = '-';
                 }
