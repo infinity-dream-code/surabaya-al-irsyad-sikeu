@@ -170,6 +170,7 @@ Route::prefix("admin")
                 Route::prefix("data-tagihan")->name("data-tagihan.")->group(function () {
                     Route::controller(\App\Http\Controllers\Admin\Keuangan\TagihanSiswa\DataTagihanController::class)->group(function () {
                         Route::get("get-data", "getData")->name("get-data");
+                        Route::get("get-total", "getTotal")->name("get-total");
                         Route::get("get-column", "getColumn")->name("get-column");
                         Route::get("cetak-rekap", "cetak")->name("cetak-rekap");
                         Route::post("ubah-urutan/{id}", "ubahUrutan")->name("ubah-urutan");

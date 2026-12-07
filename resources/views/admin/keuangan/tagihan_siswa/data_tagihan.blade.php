@@ -576,14 +576,53 @@
                 }).format(amount);
             };
 
-            const updateTotalTagihan = () => {
+            let totalRequest = null;
+            const setTotalLoading = () => {
+                $('#total-tagihan-summary').text('Menghitung...');
+            };
+            const fetchTotalTagihan = () => {
                 const dt = DT?.[dtOptions.tableId];
                 if (!dt) return;
-                const json = dt.ajax.json() || {};
-                const total = json.totalTagihan
-                    ?? json.totals?.tagihan?.value
-                    ?? 0;
-                $('#total-tagihan-summary').text(formatRupiah(total));
+
+                setTotalLoading();
+                if (totalRequest) {
+                    totalRequest.abort();
+                }
+
+                const params = dt.ajax.params() || {};
+                totalRequest = $.ajax({
+                    url: '{{ route('admin.keuangan.tagihan-siswa.data-tagihan.get-total') }}',
+                    type: 'GET',
+                    data: params,
+                    headers: {'X-CSRF-TOKEN': csrfToken},
+                }).done(function (res) {
+                    const total = res.totalTagihan ?? res.totals?.tagihan?.value ?? 0;
+                    $('#total-tagihan-summary').text(formatRupiah(total));
+
+                    // Isi footer DataTables jika ada
+                    const api = dt;
+                    const $footer = $(api.table().footer());
+                    if ($footer.length && res.totals) {
+                        $footer.empty();
+                        let totalRow = $('<tr class="total-row"></tr>');
+                        totalRow.append('<th colspan="2" class="fw-bolder">TOTAL</th>');
+                        api.columns().every(function (colIdx) {
+                            if (colIdx < 2) return;
+                            let cellVal = '';
+                            let value = Object.values(res.totals).find(v => (v.location ?? 1) == colIdx);
+                            if (value) {
+                                cellVal = formatRupiah(value.value ?? 0);
+                            }
+                            totalRow.append(`<th class="text-end fw-bolder">${cellVal}</th>`);
+                        });
+                        $footer.append(totalRow);
+                    }
+                }).fail(function (xhr) {
+                    if (xhr.statusText === 'abort') return;
+                    $('#total-tagihan-summary').text(formatRupiah(0));
+                }).always(function () {
+                    totalRequest = null;
+                });
             };
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
@@ -594,8 +633,10 @@
                         setTimeout(tryBindTotal, 250);
                         return;
                     }
-                    dt.on('xhr.dt draw', updateTotalTagihan);
-                    updateTotalTagihan();
+                    // Setelah data tabel selesai, baru hitung total (async)
+                    dt.on('xhr.dt', function () {
+                        fetchTotalTagihan();
+                    });
                 };
                 tryBindTotal();
                 if (dtOptions.formId) {

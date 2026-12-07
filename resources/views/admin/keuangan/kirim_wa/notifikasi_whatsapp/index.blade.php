@@ -35,16 +35,6 @@
                 <h5 class="mb-0 me-2">{{($dataTitle??$mainTitle)}}</h5>
             </div>
             <div class="card-body">
-                <div class="row px-3 mb-2">
-                    <ul class="list-group list-group-timeline">
-                        <li class="list-group-item list-group-timeline-danger">
-                            <strong>Pastikan nomor WhatsApp siswa sudah terisi.</strong>
-                        </li>
-                        <li class="list-group-item list-group-timeline-danger">
-                            <strong>Tombol Kirim membuka WhatsApp Web/App (wa.me), bukan broadcast gateway.</strong>
-                        </li>
-                    </ul>
-                </div>
                 <div class="row">
                     <div class="col-lg-6">
                         <div class="mb-5">

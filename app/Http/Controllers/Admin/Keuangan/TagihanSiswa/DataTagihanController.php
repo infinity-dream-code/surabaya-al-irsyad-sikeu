@@ -650,158 +650,7 @@ class DataTagihanController extends Controller
             $columnName = 'scctbill.' . $columnName;
         }
 
-        $filters = [];
-        $filterQuery = null;
-
-        $filter = FilterHandler::resolveFilters($request->input('filter'), $this->allowedFilters);
-        if (!is_array($filter)) {
-            $filter = [];
-        }
-
-        // Multi-select Nama Tagihan dikirim sebagai filter[post][].
-        $rawPosts = $request->input('filter.post', []);
-        if (!is_array($rawPosts) && !is_null($rawPosts) && $rawPosts !== '') {
-            $rawPosts = [$rawPosts];
-        }
-        if (is_array($rawPosts)) {
-            $postValues = array_values(array_filter($rawPosts, fn($item) => !is_null($item) && $item !== '' && strtolower((string) $item) !== 'all'));
-            if (!empty($postValues)) {
-                $filter['scctbill.BILLNM'] = $postValues;
-            }
-        }
-
-        if ($this->sekolah !== null) {
-            $filter = array_merge($filter, [
-                'scctcust.CODE02' => $this->sekolah,
-            ]);
-        }
-
-        if ($filter) {
-            foreach ($filter as $key => $val) {
-                switch ($key) {
-                    case 'scctbill.FTGLTagihan':
-                        if (preg_match('/^\d{2}-\d{2}-\d{4} [-\/~] \d{2}-\d{2}-\d{4}$/', $val)) {
-                            $val = preg_replace('/[-\/~]/', '-', $val);
-
-                            list($startDate, $endDate) = explode(' - ', $val);
-                            $startDate = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
-                            $endDate = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
-                            if ($startDate && $endDate) {
-                                ($key) && $filters[] = [$key, $startDate, $endDate, 'whereBetween'];
-                            }
-                        }
-                        break;
-                    case 'scctcust.nmcust':
-                        $val = is_numeric($val) ? $val : '%' . $val . '%';
-                        $colName = is_numeric($val) ? 'scctcust.nocust' : $key;
-                        ($colName) && $filters[] = [$colName, 'like', $val];
-                        break;
-                    case 'scctbill.BILLNM':
-                        if (is_array($val)) {
-                            $postValues = array_values(array_filter($val, fn($item) => !is_null($item) && $item !== '' && strtolower((string) $item) !== 'all'));
-                            if (!empty($postValues)) {
-                                $filters[] = ['scctbill.BILLNM', 'in', $postValues];
-                            }
-                        } else {
-                            ($key) && $filters[] = [$key, '=', $val];
-                        }
-                        break;
-                    case 'scctbill.BTA':
-                        $normalizedVal = str_replace([' ', '-'], ['', '/'], trim((string) $val));
-                        $filters[] = [
-                            'whereRaw',
-                            '(REPLACE(REPLACE(TRIM(scctbill.BTA), " ", ""), "-", "/") = ? OR REPLACE(REPLACE(TRIM(scctcust.DESC04), " ", ""), "-", "/") = ?)',
-                            [$normalizedVal, $normalizedVal]
-                        ];
-                        break;
-                    case 'scctcust.DESC02':
-                        $val = explode("~~", $val);
-                        if (count($val) == 3) {
-                            $filters[] = ['scctcust.CODE02', '=', $val[0]];
-                            $filters[] = ['scctcust.DESC02', '=', $val[1]];
-                            $filters[] = ['scctcust.DESC03', '=', $val[2]];
-                        }
-                        break;
-                    case 'scctcust.CODE02':
-                        $filters[] = ["scctcust.CODE02", "=", $val];
-                        break;
-                    case 'scctcust.DESC04':
-                        $filters[] = ['scctcust.DESC04', '=', $val];
-                        break;
-                    default:
-                        ($key) && $filters[] = [$key, '=', $val];
-                        break;
-                }
-            };
-
-            if (!empty($filters)) {
-                $filterQuery = function ($query) use ($filters) {
-                    foreach ($filters as $filter) {
-                        if (($filter[0] ?? null) === 'whereRaw') {
-                            $query->whereRaw($filter[1], $filter[2] ?? []);
-                            continue;
-                        }
-                        if (count($filter) === 3) {
-                            if (($filter[1] ?? null) === 'in' && is_array($filter[2] ?? null)) {
-                                $query->whereIn($filter[0], $filter[2]);
-                            } else {
-                                $query->where($filter[0], $filter[1], $filter[2]);
-                            }
-                        } elseif (count($filter) === 4) {
-                            if ($filter[3] == 'whereBetween') {
-                                $query->whereBetween($filter[0], [$filter[1], $filter[2]]);
-                            } else {
-                                $query->{$filter[3]}($filter[0], $filter[1], $filter[2]);
-                            }
-                        }
-                    }
-                };
-            }
-        }
-
-        $whereAny = [
-            'scctcust.NMCUST',
-            'scctcust.NOCUST',
-            'scctcust.DESC02',
-            'scctcust.DESC03',
-        ];
-
-        $select = array_unique(array_merge($whereAny, [
-            'scctbill.AA',
-            'scctbill.BILLNM',
-            'scctbill.BILLAC',
-            'scctbill.BILLCD',
-            'scctbill.BILLAM',
-            'scctbill.PAIDST',
-            'scctbill.PAIDDT',
-            'scctbill.BTA',
-            'scctbill.FIDBANK',
-            'scctcust.CODE02',
-            'scctcust.NUM2ND',
-            'scctcust.NO_WA',
-            'scctbill.CUSTID',
-
-        ]));
-
-        $query = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
-            ->select($select)
-            ->selectRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) AS FUrutan')
-            ->where('scctbill.PAIDST', 0)
-            ->where('scctcust.STCUST', 1)
-            ->where('scctbill.FSTSBolehBayar', 1)
-            ->when(!blank($searchValue), function ($query) use ($whereAny, $searchValue) {
-                $query->where(function ($q) use ($whereAny, $searchValue) {
-                    $sanitizeSearch = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchValue);
-                    foreach ($whereAny as $column) {
-                        $q->orWhere($column, 'like', '%' . $sanitizeSearch . '%');
-                    }
-                });
-            })
-            ->where(function ($query) use ($filterQuery) {
-                if ($filterQuery) {
-                    $filterQuery($query);
-                }
-            });
+        ['query' => $query, 'filter' => $filter, 'searchValue' => $searchValue] = $this->buildFilteredBillQuery($request);
 
         $totalRecords = $this->total();
 
@@ -811,14 +660,7 @@ class DataTagihanController extends Controller
             fn() => (clone $query)->count()
         );
 
-        $cacheKey = CacheHandler::cacheKey($this->cacheKey, 'sum_tagihan', $filter, $searchValue);
-
-        $totalTagihan = (float) Cache::remember(
-            $cacheKey,
-            now()->addMinutes(10),
-            fn() => (clone $query)->sum('scctbill.BILLAM')
-        );
-
+        // Total nominal dihitung terpisah (get-total) supaya tabel tidak menunggu SUM.
         $rowperpage = $rowperpage == "poll" ? $totalRecords : $rowperpage;
         $recordsQuery = clone $query;
 
@@ -909,13 +751,193 @@ class DataTagihanController extends Controller
             "recordsTotal" => $totalRecords ?? 0,
             "recordsFiltered" => $totalRecordswithFilter ?? 0,
             "data" => $records ?? [],
-            'totals' => [
-                // location = index kolom BILLAM di getColumn()
-                'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
-            ],
-            'totalTagihan' => $totalTagihan,
         );
         return response()->json($response);
+    }
+
+    public function getTotal(Request $request)
+    {
+        ['query' => $query, 'filter' => $filter, 'searchValue' => $searchValue] = $this->buildFilteredBillQuery($request);
+
+        $cacheKey = CacheHandler::cacheKey($this->cacheKey, 'sum_tagihan', $filter, $searchValue);
+        $totalTagihan = (float) Cache::remember(
+            $cacheKey,
+            now()->addMinutes(10),
+            fn() => (clone $query)->sum('scctbill.BILLAM')
+        );
+
+        return response()->json([
+            'totalTagihan' => $totalTagihan,
+            'totals' => [
+                'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
+            ],
+        ]);
+    }
+
+    /**
+     * Query dasar Data Tagihan (filter + search), dipakai getData & getTotal.
+     *
+     * @return array{query: \Illuminate\Database\Eloquent\Builder, filter: array, searchValue: string}
+     */
+    private function buildFilteredBillQuery(Request $request): array
+    {
+        $searchValue = trim((string) data_get($request->get('search'), 'value', ''));
+
+        $filters = [];
+        $filterQuery = null;
+
+        $filter = FilterHandler::resolveFilters($request->input('filter'), $this->allowedFilters);
+        if (!is_array($filter)) {
+            $filter = [];
+        }
+
+        $rawPosts = $request->input('filter.post', []);
+        if (!is_array($rawPosts) && !is_null($rawPosts) && $rawPosts !== '') {
+            $rawPosts = [$rawPosts];
+        }
+        if (is_array($rawPosts)) {
+            $postValues = array_values(array_filter($rawPosts, fn($item) => !is_null($item) && $item !== '' && strtolower((string) $item) !== 'all'));
+            if (!empty($postValues)) {
+                $filter['scctbill.BILLNM'] = $postValues;
+            }
+        }
+
+        if ($this->sekolah !== null) {
+            $filter = array_merge($filter, [
+                'scctcust.CODE02' => $this->sekolah,
+            ]);
+        }
+
+        if ($filter) {
+            foreach ($filter as $key => $val) {
+                switch ($key) {
+                    case 'scctbill.FTGLTagihan':
+                        if (preg_match('/^\d{2}-\d{2}-\d{4} [-\/~] \d{2}-\d{2}-\d{4}$/', $val)) {
+                            $val = preg_replace('/[-\/~]/', '-', $val);
+                            list($startDate, $endDate) = explode(' - ', $val);
+                            $startDate = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+                            $endDate = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+                            if ($startDate && $endDate) {
+                                $filters[] = [$key, $startDate, $endDate, 'whereBetween'];
+                            }
+                        }
+                        break;
+                    case 'scctcust.nmcust':
+                        $val = is_numeric($val) ? $val : '%' . $val . '%';
+                        $colName = is_numeric($val) ? 'scctcust.nocust' : $key;
+                        $filters[] = [$colName, 'like', $val];
+                        break;
+                    case 'scctbill.BILLNM':
+                        if (is_array($val)) {
+                            $postValues = array_values(array_filter($val, fn($item) => !is_null($item) && $item !== '' && strtolower((string) $item) !== 'all'));
+                            if (!empty($postValues)) {
+                                $filters[] = ['scctbill.BILLNM', 'in', $postValues];
+                            }
+                        } else {
+                            $filters[] = [$key, '=', $val];
+                        }
+                        break;
+                    case 'scctbill.BTA':
+                        $normalizedVal = str_replace([' ', '-'], ['', '/'], trim((string) $val));
+                        $filters[] = [
+                            'whereRaw',
+                            '(REPLACE(REPLACE(TRIM(scctbill.BTA), " ", ""), "-", "/") = ? OR REPLACE(REPLACE(TRIM(scctcust.DESC04), " ", ""), "-", "/") = ?)',
+                            [$normalizedVal, $normalizedVal],
+                        ];
+                        break;
+                    case 'scctcust.DESC02':
+                        $val = explode('~~', $val);
+                        if (count($val) == 3) {
+                            $filters[] = ['scctcust.CODE02', '=', $val[0]];
+                            $filters[] = ['scctcust.DESC02', '=', $val[1]];
+                            $filters[] = ['scctcust.DESC03', '=', $val[2]];
+                        }
+                        break;
+                    case 'scctcust.CODE02':
+                        $filters[] = ['scctcust.CODE02', '=', $val];
+                        break;
+                    case 'scctcust.DESC04':
+                        $filters[] = ['scctcust.DESC04', '=', $val];
+                        break;
+                    default:
+                        $filters[] = [$key, '=', $val];
+                        break;
+                }
+            }
+
+            if (!empty($filters)) {
+                $filterQuery = function ($query) use ($filters) {
+                    foreach ($filters as $filterItem) {
+                        if (($filterItem[0] ?? null) === 'whereRaw') {
+                            $query->whereRaw($filterItem[1], $filterItem[2] ?? []);
+                            continue;
+                        }
+                        if (count($filterItem) === 3) {
+                            if (($filterItem[1] ?? null) === 'in' && is_array($filterItem[2] ?? null)) {
+                                $query->whereIn($filterItem[0], $filterItem[2]);
+                            } else {
+                                $query->where($filterItem[0], $filterItem[1], $filterItem[2]);
+                            }
+                        } elseif (count($filterItem) === 4) {
+                            if ($filterItem[3] == 'whereBetween') {
+                                $query->whereBetween($filterItem[0], [$filterItem[1], $filterItem[2]]);
+                            } else {
+                                $query->{$filterItem[3]}($filterItem[0], $filterItem[1], $filterItem[2]);
+                            }
+                        }
+                    }
+                };
+            }
+        }
+
+        $whereAny = [
+            'scctcust.NMCUST',
+            'scctcust.NOCUST',
+            'scctcust.DESC02',
+            'scctcust.DESC03',
+        ];
+
+        $select = array_unique(array_merge($whereAny, [
+            'scctbill.AA',
+            'scctbill.BILLNM',
+            'scctbill.BILLAC',
+            'scctbill.BILLCD',
+            'scctbill.BILLAM',
+            'scctbill.PAIDST',
+            'scctbill.PAIDDT',
+            'scctbill.BTA',
+            'scctbill.FIDBANK',
+            'scctcust.CODE02',
+            'scctcust.NUM2ND',
+            'scctcust.NO_WA',
+            'scctbill.CUSTID',
+        ]));
+
+        $query = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
+            ->select($select)
+            ->selectRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) AS FUrutan')
+            ->where('scctbill.PAIDST', 0)
+            ->where('scctcust.STCUST', 1)
+            ->where('scctbill.FSTSBolehBayar', 1)
+            ->when(!blank($searchValue), function ($query) use ($whereAny, $searchValue) {
+                $query->where(function ($q) use ($whereAny, $searchValue) {
+                    $sanitizeSearch = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchValue);
+                    foreach ($whereAny as $column) {
+                        $q->orWhere($column, 'like', '%' . $sanitizeSearch . '%');
+                    }
+                });
+            })
+            ->where(function ($query) use ($filterQuery) {
+                if ($filterQuery) {
+                    $filterQuery($query);
+                }
+            });
+
+        return [
+            'query' => $query,
+            'filter' => $filter,
+            'searchValue' => $searchValue,
+        ];
     }
 
     public function total(): int

@@ -48,9 +48,6 @@
                         <li class="list-group-item list-group-timeline-danger">
                             <strong>Siswa tanpa nomor WhatsApp tidak dapat menerima pesan.</strong>
                         </li>
-                        <li class="list-group-item list-group-timeline-danger">
-                            <strong>Tombol Kirim membuka WhatsApp (wa.me), bukan broadcast gateway.</strong>
-                        </li>
                     </ul>
                 </div>
                 <fieldset class="form-fieldset">
