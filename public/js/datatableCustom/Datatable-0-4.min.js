@@ -1067,6 +1067,12 @@ async function getDT(options) {
     if (options.columnUrl && options.dataColumns) {
         $.ajax({
             url: options.columnUrl,
+            error: function (xhr) {
+                console.error('getDT get-column failed', xhr && xhr.status, xhr && xhr.responseText);
+                if (typeof errorAlert === 'function') {
+                    errorAlert('Gagal memuat kolom tabel. Silahkan muat ulang halaman.');
+                }
+            },
             success: function (data) {
                 $.each(data, function (index, column) {
                     let columnType;
@@ -1465,13 +1471,20 @@ async function getDT(options) {
                     }
                     options.dataColumns.push(columnDef);
                 })
-                if (options.thead) {
-                    createColumns(options.tableId, options.dataColumns, 'thead');
+                try {
+                    if (options.thead) {
+                        createColumns(options.tableId, options.dataColumns, 'thead');
+                    }
+                    if (options.tfoot) {
+                        prepareTableFoot(options.tableId);
+                    }
+                    dataTableCreate(options);
+                } catch (e) {
+                    console.error('getDT dataTableCreate failed', e);
+                    if (typeof errorAlert === 'function') {
+                        errorAlert('Gagal membuat tabel: ' + (e && e.message ? e.message : e));
+                    }
                 }
-                if (options.tfoot) {
-                    prepareTableFoot(options.tableId);
-                }
-                dataTableCreate(options)
             }
         });
     } else {

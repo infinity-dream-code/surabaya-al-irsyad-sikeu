@@ -5,6 +5,11 @@
     <link rel="stylesheet" href="{{asset('main/libs/datatables-bs5/datatables.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/datatables-responsive-bs5/responsive.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.css')}}">
+    <style>
+        #post.select2-hidden-accessible + .select2-container { width: 100% !important; }
+        .card-datatable { min-height: 240px; }
+        #main_table { width: 100% !important; }
+    </style>
 @endsection
 @section('content')
     <h3 class="page-heading d-flex text-gray-900 fw-bold flex-column justify-content-center my-0">
@@ -342,7 +347,7 @@
 
     <script src="{{asset('main/libs/select2/select2.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20260602"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261207"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
 
@@ -379,7 +384,7 @@
             fixedHeader: false,
             pageLength: 10,
             lengthMenu: [10, 25, 50, 75, 100],
-            select: true,
+            select: false,
             rowId: 'AA',
             buttons: ["excel", "pdf", "print"],
             pdfOrientation: 'landscape',
@@ -565,84 +570,22 @@
         }
 
         document.addEventListener("DOMContentLoaded", function () {
-            const formatRupiah = (value) => {
-                const amount = Number(value || 0);
-                return new Intl.NumberFormat('id-ID', {
-                    style: 'currency',
-                    currency: 'IDR',
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                }).format(amount);
-            };
-
-            let totalRequest = null;
-            const totalUrl = @json(route('admin.keuangan.tagihan-siswa.data-tagihan.get-total'));
-            const fetchTotalTagihan = function () {
-                try {
-                    const dt = DT && DT[dtOptions.tableId];
-                    if (!dt || !dt.ajax) return;
-
-                    $('#total-tagihan-summary').text('Menghitung...');
-                    if (totalRequest && totalRequest.abort) {
-                        totalRequest.abort();
-                    }
-
-                    let params = {};
-                    try {
-                        params = typeof dt.ajax.params === 'function' ? (dt.ajax.params() || {}) : {};
-                    } catch (e) {
-                        params = {};
-                    }
-
-                    // Sertakan filter form (sama seperti DataTables)
-                    if (dtOptions.formId) {
-                        $(`#${dtOptions.formId}`).serializeArray().forEach(function (item) {
-                            if (params[item.name]) {
-                                if (!Array.isArray(params[item.name])) {
-                                    params[item.name] = [params[item.name]];
-                                }
-                                params[item.name].push(item.value);
-                            } else {
-                                params[item.name] = item.value;
-                            }
-                        });
-                    }
-
-                    totalRequest = $.ajax({
-                        url: totalUrl,
-                        type: 'GET',
-                        data: params,
-                        headers: {'X-CSRF-TOKEN': csrfToken},
-                    }).done(function (res) {
-                        const total = (res && (res.totalTagihan ?? (res.totals && res.totals.tagihan && res.totals.tagihan.value))) || 0;
-                        $('#total-tagihan-summary').text(formatRupiah(total));
-                    }).fail(function (xhr) {
-                        if (xhr && xhr.statusText === 'abort') return;
-                        $('#total-tagihan-summary').text(formatRupiah(0));
-                    }).always(function () {
-                        totalRequest = null;
+            // Init select2 dulu supaya filter Nama Tagihan tidak jadi listbox tinggi
+            if (select2.length) {
+                select2.each(function () {
+                    let $this = $(this);
+                    if ($this.hasClass('select2-hidden-accessible')) return;
+                    $this.wrap('<div class="position-relative"></div>').select2({
+                        placeholder: $this.data('placeholder') || 'Pilih',
+                        dropdownParent: $this.parent(),
+                        allowClear: true,
+                        width: '100%',
                     });
-                } catch (e) {
-                    console.error(e);
-                    $('#total-tagihan-summary').text(formatRupiah(0));
-                }
-            };
+                });
+            }
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
-
-                const tryBindTotal = function () {
-                    const dt = DT && DT[dtOptions.tableId];
-                    if (!dt) {
-                        setTimeout(tryBindTotal, 250);
-                        return;
-                    }
-                    dt.on('xhr.dt', function () {
-                        fetchTotalTagihan();
-                    });
-                };
-                tryBindTotal();
-
                 if (dtOptions.formId) {
                     let filterForm = $(`#${dtOptions.formId}`);
                     filterForm.on('submit', function (e) {
@@ -655,12 +598,52 @@
                             const select2InForm = select2.filter(`#${dtOptions.formId} [data-control='select2']`);
                             if (select2InForm.length) {
                                 select2InForm.each(function () {
-                                    $(this).trigger('change');
+                                    let $this = $(this);
+                                    $this.trigger('change');
                                 });
                             }
-                        }, 0);
+                        }, 0)
                     });
                 }
+
+                // Total dihitung terpisah setelah tabel selesai load (jangan blok data)
+                (function bindTotalTagihanAsync() {
+                    const totalUrl = @json(route('admin.keuangan.tagihan-siswa.data-tagihan.get-total'));
+                    let totalReq = null;
+                    const formatRp = function (value) {
+                        return new Intl.NumberFormat('id-ID', {
+                            style: 'currency', currency: 'IDR',
+                            minimumFractionDigits: 0, maximumFractionDigits: 0
+                        }).format(Number(value || 0));
+                    };
+                    const loadTotal = function () {
+                        const dt = (typeof DT !== 'undefined') ? DT[dtOptions.tableId] : null;
+                        if (!dt) return;
+                        $('#total-tagihan-summary').text('Menghitung...');
+                        if (totalReq && totalReq.abort) totalReq.abort();
+                        const data = dtOptions.formId ? $(`#${dtOptions.formId}`).serialize() : {};
+                        totalReq = $.ajax({
+                            url: totalUrl,
+                            type: 'GET',
+                            data: data,
+                            headers: {'X-CSRF-TOKEN': csrfToken}
+                        }).done(function (res) {
+                            $('#total-tagihan-summary').text(formatRp(res && res.totalTagihan));
+                        }).fail(function (xhr) {
+                            if (xhr && xhr.statusText === 'abort') return;
+                            $('#total-tagihan-summary').text(formatRp(0));
+                        });
+                    };
+                    const waitDt = function (tries) {
+                        const dt = (typeof DT !== 'undefined') ? DT[dtOptions.tableId] : null;
+                        if (!dt) {
+                            if ((tries || 0) < 40) setTimeout(function () { waitDt((tries || 0) + 1); }, 250);
+                            return;
+                        }
+                        dt.on('xhr.dt', loadTotal);
+                    };
+                    waitDt(0);
+                })();
             }
 
             $(document).on('click', '.btn-print-rekap', function (e) {
@@ -726,17 +709,6 @@
                     warningAlert('Isikan form')
                 }
             });
-
-            if (select2.length) {
-                select2.each(function () {
-                    let $this = $(this);
-                    // select2Focus($this);
-                    $this.wrap('<div class="position-relative"></div>').select2({
-                        placeholder: 'Select value',
-                        dropdownParent: $this.parent()
-                    });
-                });
-            }
 
             let date = $('#tanggal-pembuatan');
             date.daterangepicker({
