@@ -206,6 +206,25 @@ Route::prefix("admin")
                     });
             });
 
+            Route::prefix("kirim-wa")->name("kirim-wa.")->group(function () {
+                Route::controller(\App\Http\Controllers\Admin\Keuangan\KirimWa\NotifikasiWhatsappController::class)
+                    ->prefix("notif-wa")->name("notif-wa.")->group(function () {
+                        Route::get("/", "index")->name("index");
+                        Route::get("get-siswa", "getSiswa")->name("get-siswa");
+                        Route::post("get-kelas", "getKelas")->name("get-kelas");
+                        Route::post("send-wa", "sendWa")->name("send-wa");
+                    });
+
+                Route::controller(\App\Http\Controllers\Admin\Keuangan\KirimWa\NotifikasiWhatsappTagihanController::class)
+                    ->prefix("notif-wa-tagihan")->name("notif-wa-tagihan.")->group(function () {
+                        Route::get("/", "index")->name("index");
+                        Route::get("get-data", "getData")->name("get-data");
+                        Route::get("get-column", "getColumn")->name("get-column");
+                        Route::post("get-kelas", "getKelas")->name("get-kelas");
+                        Route::post("send-wa", "sendWa")->name("send-wa");
+                    });
+            });
+
             Route::prefix("penerimaan-siswa")->name("penerimaan-siswa.")->group(function () {
                 Route::prefix("data-penerimaan")->name("data-penerimaan.")->group(function () {
                     Route::controller(\App\Http\Controllers\Admin\Keuangan\PenerimaanSiswa\DataPenerimaanController::class)->group(function () {

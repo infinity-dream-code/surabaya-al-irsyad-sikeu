@@ -813,12 +813,11 @@ class DataTagihanController extends Controller
 
         $cacheKey = CacheHandler::cacheKey($this->cacheKey, 'sum_tagihan', $filter, $searchValue);
 
-        $totalTagihan =
-            Cache::remember(
-                $cacheKey,
-                now()->addMinutes(10),
-                fn() => (clone $query)->sum('BILLAM')
-            );
+        $totalTagihan = (float) Cache::remember(
+            $cacheKey,
+            now()->addMinutes(10),
+            fn() => (clone $query)->sum('scctbill.BILLAM')
+        );
 
         $rowperpage = $rowperpage == "poll" ? $totalRecords : $rowperpage;
         $recordsQuery = clone $query;
@@ -911,8 +910,10 @@ class DataTagihanController extends Controller
             "recordsFiltered" => $totalRecordswithFilter ?? 0,
             "data" => $records ?? [],
             'totals' => [
+                // location = index kolom BILLAM di getColumn()
                 'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
-            ]
+            ],
+            'totalTagihan' => $totalTagihan,
         );
         return response()->json($response);
     }

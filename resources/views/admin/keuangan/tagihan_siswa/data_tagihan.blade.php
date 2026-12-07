@@ -178,7 +178,14 @@
                 <tbody>
 
                 </tbody>
+                <tfoot class="table-light"></tfoot>
             </table>
+        </div>
+        <div class="card-footer">
+            <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
+                <span class="fw-semibold">Total Tagihan:</span>
+                <span id="total-tagihan-summary" class="fw-bold text-primary fs-5">Rp 0</span>
+            </div>
         </div>
     </div>
 @endsection
@@ -559,8 +566,38 @@
         }
 
         document.addEventListener("DOMContentLoaded", function () {
+            const formatRupiah = (value) => {
+                const amount = Number(value || 0);
+                return new Intl.NumberFormat('id-ID', {
+                    style: 'currency',
+                    currency: 'IDR',
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                }).format(amount);
+            };
+
+            const updateTotalTagihan = () => {
+                const dt = DT?.[dtOptions.tableId];
+                if (!dt) return;
+                const json = dt.ajax.json() || {};
+                const total = json.totalTagihan
+                    ?? json.totals?.tagihan?.value
+                    ?? 0;
+                $('#total-tagihan-summary').text(formatRupiah(total));
+            };
+
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
+                const tryBindTotal = () => {
+                    const dt = DT?.[dtOptions.tableId];
+                    if (!dt) {
+                        setTimeout(tryBindTotal, 250);
+                        return;
+                    }
+                    dt.on('xhr.dt draw', updateTotalTagihan);
+                    updateTotalTagihan();
+                };
+                tryBindTotal();
                 if (dtOptions.formId) {
                     let filterForm = $(`#${dtOptions.formId}`);
                     filterForm.on('submit', function (e) {

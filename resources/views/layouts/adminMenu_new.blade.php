@@ -108,6 +108,23 @@
                         </li>
                     </ul>
                 </li>
+                <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa*']) ? 'active open' : '' }}">
+                    <a href="javascript:void(0);" class="menu-link menu-toggle">
+                        <div data-i18n="Kirim WA">Kirim WA</div>
+                    </a>
+                    <ul class="menu-sub">
+                        <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa/notif-wa']) || Request::is(['admin/keuangan/kirim-wa/notif-wa/*']) ? 'active' : '' }}">
+                            <a href="{{ route('admin.keuangan.kirim-wa.notif-wa.index') }}" class="menu-link">
+                                <div data-i18n="Notif WA">Notif WA</div>
+                            </a>
+                        </li>
+                        <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa/notif-wa-tagihan*']) ? 'active' : '' }}">
+                            <a href="{{ route('admin.keuangan.kirim-wa.notif-wa-tagihan.index') }}" class="menu-link">
+                                <div data-i18n="Notif WA Tagihan">Notif WA Tagihan</div>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/manual-pembayaran*']) ? 'active' : '' }}">
                     <a href="{{ route('admin.keuangan.manual-pembayaran.index') }}" class="menu-link">
                         <div data-i18n="Manual Pembayaran">Manual Pembayaran</div>
