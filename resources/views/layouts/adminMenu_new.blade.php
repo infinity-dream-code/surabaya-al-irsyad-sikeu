@@ -106,6 +106,11 @@
                                 <div data-i18n="Data Tagihan">Data Tagihan</div>
                             </a>
                         </li>
+                        <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/rekap-tagihan*']) ? 'active' : '' }}">
+                            <a href="{{ route('admin.keuangan.tagihan-siswa.rekap-tagihan.index') }}" class="menu-link">
+                                <div data-i18n="Rekap Tagihan">Rekap Tagihan</div>
+                            </a>
+                        </li>
                     </ul>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa*']) ? 'active open' : '' }}">
@@ -138,6 +143,11 @@
                 <li class="menu-item {{ Request::is(['admin/keuangan/penerimaan-siswa/data-penerimaan*']) ? 'active' : '' }}">
                     <a href="{{ route('admin.keuangan.penerimaan-siswa.data-penerimaan.index') }}" class="menu-link">
                         <div data-i18n="Data Penerimaan">Data Penerimaan</div>
+                    </a>
+                </li>
+                <li class="menu-item {{ Request::is(['admin/keuangan/penerimaan-siswa/rekap-penerimaan*']) ? 'active' : '' }}">
+                    <a href="{{ route('admin.keuangan.penerimaan-siswa.rekap-penerimaan.index') }}" class="menu-link">
+                        <div data-i18n="Rekap Penerimaan">Rekap Penerimaan</div>
                     </a>
                 </li>
 
