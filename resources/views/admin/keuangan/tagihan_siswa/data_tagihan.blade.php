@@ -178,7 +178,6 @@
                 <tbody>
 
                 </tbody>
-                <tfoot class="table-light"></tfoot>
             </table>
         </div>
         <div class="card-footer">
@@ -372,7 +371,7 @@
             dataUrl: '{{($datasUrl??null)}}',
             dataColumns: [],
             thead: true,
-            tfoot: true,
+            tfoot: false,
             scrollX: true,
             order: [[10, 'asc']],
             paging: true,
@@ -577,68 +576,73 @@
             };
 
             let totalRequest = null;
-            const setTotalLoading = () => {
-                $('#total-tagihan-summary').text('Menghitung...');
-            };
-            const fetchTotalTagihan = () => {
-                const dt = DT?.[dtOptions.tableId];
-                if (!dt) return;
+            const totalUrl = @json(route('admin.keuangan.tagihan-siswa.data-tagihan.get-total'));
+            const fetchTotalTagihan = function () {
+                try {
+                    const dt = DT && DT[dtOptions.tableId];
+                    if (!dt || !dt.ajax) return;
 
-                setTotalLoading();
-                if (totalRequest) {
-                    totalRequest.abort();
-                }
-
-                const params = dt.ajax.params() || {};
-                totalRequest = $.ajax({
-                    url: '{{ route('admin.keuangan.tagihan-siswa.data-tagihan.get-total') }}',
-                    type: 'GET',
-                    data: params,
-                    headers: {'X-CSRF-TOKEN': csrfToken},
-                }).done(function (res) {
-                    const total = res.totalTagihan ?? res.totals?.tagihan?.value ?? 0;
-                    $('#total-tagihan-summary').text(formatRupiah(total));
-
-                    // Isi footer DataTables jika ada
-                    const api = dt;
-                    const $footer = $(api.table().footer());
-                    if ($footer.length && res.totals) {
-                        $footer.empty();
-                        let totalRow = $('<tr class="total-row"></tr>');
-                        totalRow.append('<th colspan="2" class="fw-bolder">TOTAL</th>');
-                        api.columns().every(function (colIdx) {
-                            if (colIdx < 2) return;
-                            let cellVal = '';
-                            let value = Object.values(res.totals).find(v => (v.location ?? 1) == colIdx);
-                            if (value) {
-                                cellVal = formatRupiah(value.value ?? 0);
-                            }
-                            totalRow.append(`<th class="text-end fw-bolder">${cellVal}</th>`);
-                        });
-                        $footer.append(totalRow);
+                    $('#total-tagihan-summary').text('Menghitung...');
+                    if (totalRequest && totalRequest.abort) {
+                        totalRequest.abort();
                     }
-                }).fail(function (xhr) {
-                    if (xhr.statusText === 'abort') return;
+
+                    let params = {};
+                    try {
+                        params = typeof dt.ajax.params === 'function' ? (dt.ajax.params() || {}) : {};
+                    } catch (e) {
+                        params = {};
+                    }
+
+                    // Sertakan filter form (sama seperti DataTables)
+                    if (dtOptions.formId) {
+                        $(`#${dtOptions.formId}`).serializeArray().forEach(function (item) {
+                            if (params[item.name]) {
+                                if (!Array.isArray(params[item.name])) {
+                                    params[item.name] = [params[item.name]];
+                                }
+                                params[item.name].push(item.value);
+                            } else {
+                                params[item.name] = item.value;
+                            }
+                        });
+                    }
+
+                    totalRequest = $.ajax({
+                        url: totalUrl,
+                        type: 'GET',
+                        data: params,
+                        headers: {'X-CSRF-TOKEN': csrfToken},
+                    }).done(function (res) {
+                        const total = (res && (res.totalTagihan ?? (res.totals && res.totals.tagihan && res.totals.tagihan.value))) || 0;
+                        $('#total-tagihan-summary').text(formatRupiah(total));
+                    }).fail(function (xhr) {
+                        if (xhr && xhr.statusText === 'abort') return;
+                        $('#total-tagihan-summary').text(formatRupiah(0));
+                    }).always(function () {
+                        totalRequest = null;
+                    });
+                } catch (e) {
+                    console.error(e);
                     $('#total-tagihan-summary').text(formatRupiah(0));
-                }).always(function () {
-                    totalRequest = null;
-                });
+                }
             };
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
-                const tryBindTotal = () => {
-                    const dt = DT?.[dtOptions.tableId];
+
+                const tryBindTotal = function () {
+                    const dt = DT && DT[dtOptions.tableId];
                     if (!dt) {
                         setTimeout(tryBindTotal, 250);
                         return;
                     }
-                    // Setelah data tabel selesai, baru hitung total (async)
                     dt.on('xhr.dt', function () {
                         fetchTotalTagihan();
                     });
                 };
                 tryBindTotal();
+
                 if (dtOptions.formId) {
                     let filterForm = $(`#${dtOptions.formId}`);
                     filterForm.on('submit', function (e) {
@@ -651,11 +655,10 @@
                             const select2InForm = select2.filter(`#${dtOptions.formId} [data-control='select2']`);
                             if (select2InForm.length) {
                                 select2InForm.each(function () {
-                                    let $this = $(this);
-                                    $this.trigger('change');
+                                    $(this).trigger('change');
                                 });
                             }
-                        }, 0)
+                        }, 0);
                     });
                 }
             }
