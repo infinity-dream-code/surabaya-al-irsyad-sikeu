@@ -419,6 +419,7 @@ class SaldoVirtualAccountController extends Controller
             ['data' => null, 'columnType' => 'row', 'name' => 'No', 'duplicate' => false],
             ['data' => 'METODE', 'name' => 'Metode', 'orderable' => true, 'duplicate' => false],
             ['data' => 'TRXDATE', 'name' => 'Tanggal Transaksi', 'orderable' => true, 'columnType' => 'timestamp', 'duplicate' => false],
+            ['data' => 'KETERANGAN', 'name' => 'Keterangan', 'orderable' => true, 'searchable' => true, 'duplicate' => false],
             ['data' => 'DEBET', 'name' => 'Debet', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'duplicate' => false],
             ['data' => 'KREDIT', 'name' => 'Kredit', 'orderable' => true, 'className' => 'dt-right', 'columnType' => 'currency', 'duplicate' => false],
         ];
@@ -457,7 +458,9 @@ class SaldoVirtualAccountController extends Controller
             $columnSortOrder = $defaultOrder;
         }
 
-        if (!str_contains($columnName, '.')) {
+        if ($columnName === 'KETERANGAN' || $columnName === 'sccttran.KETERANGAN') {
+            $columnName = 'scctbill.BILLNM';
+        } elseif (!str_contains($columnName, '.')) {
             $columnName = 'sccttran.' . $columnName;
         }
 
@@ -495,10 +498,11 @@ class SaldoVirtualAccountController extends Controller
             'scctcust.NOCUST',
             'scctcust.NUM2ND',
             'sccttran.METODE',
-
         ];
 
-        $select = array_merge($whereAny, [
+        $billNmSub = '(SELECT BILLNM FROM scctbill WHERE scctbill.BILLCD = sccttran.NOREFF ORDER BY scctbill.AA DESC LIMIT 1)';
+
+        $select = [
             'sccttran.METODE',
             'sccttran.TRXDATE',
             'sccttran.NOREFF',
@@ -508,9 +512,14 @@ class SaldoVirtualAccountController extends Controller
             'sccttran.KREDIT',
             'sccttran.REFFBANK',
             'sccttran.TRANSNO',
-        ]);
+            DB::raw($billNmSub . ' as BILLNM'),
+        ];
 
-        $query = sccttran::whereAny($whereAny, 'like', '%' . $searchValue . '%')
+        if ($columnName === 'scctbill.BILLNM') {
+            $columnName = DB::raw($billNmSub);
+        }
+
+        $query = sccttran::query()
             ->leftJoin('scctcust', 'scctcust.CUSTID', 'sccttran.CUSTID')
             ->where(function ($query) use ($filterQuery) {
                 if ($filterQuery) {
@@ -518,19 +527,45 @@ class SaldoVirtualAccountController extends Controller
                 }
             });
 
-//        dd($query);
+        if ($searchValue !== '') {
+            $query->where(function ($q) use ($whereAny, $searchValue, $billNmSub) {
+                foreach ($whereAny as $col) {
+                    $q->orWhere($col, 'like', '%' . $searchValue . '%');
+                }
+                $q->orWhereRaw($billNmSub . ' like ?', ['%' . $searchValue . '%']);
+            });
+        }
 
         // Total records
         $totalRecords = sccttran::select('count(sccttran.*) as allcount')->count();
-        $totalRecordswithFilter = $query->count();
+        $totalRecordswithFilter = (clone $query)->count();
 
         $records = $query->orderBy($columnName, $columnSortOrder)
             ->select($select)
             ->skip($start)
             ->take($rowperpage)
             ->get()
-            ->map(function ($item, $index) {
+            ->map(function ($item) {
                 unset($item->id);
+                $billnm = trim((string) ($item->BILLNM ?? ''));
+                $metode = strtoupper(trim((string) ($item->METODE ?? '')));
+
+                if ($billnm !== '') {
+                    $item->KETERANGAN = $billnm;
+                } elseif (str_contains($metode, 'TOP UP') || $metode === 'TOPUP') {
+                    $item->KETERANGAN = 'Top Up Saldo';
+                } elseif (str_contains($metode, 'JURNAL')) {
+                    $item->KETERANGAN = 'Jurnal Saldo';
+                } elseif (str_contains($metode, 'CUT_OFF') || str_contains($metode, 'CUT OFF')) {
+                    $item->KETERANGAN = 'Cut Off';
+                } elseif (str_contains($metode, 'REVERSAL')) {
+                    $item->KETERANGAN = 'Reversal';
+                } elseif (str_contains($metode, 'FROM INVOICE') || str_contains($metode, 'FROM SALDO')) {
+                    $item->KETERANGAN = 'Pembayaran Tagihan';
+                } else {
+                    $item->KETERANGAN = '-';
+                }
+
                 return $item;
             })->toArray();
 
@@ -550,8 +585,8 @@ class SaldoVirtualAccountController extends Controller
 
         if ($custid) {
             $response['totals'] = [
-                'kredit' => ['location' => 4, 'value' => $totalKredit, 'columnType' => 'currency'],
-                'debet' => ['location' => 3, 'value' => $totalDebet, 'columnType' => 'currency'],
+                'kredit' => ['location' => 5, 'value' => $totalKredit, 'columnType' => 'currency'],
+                'debet' => ['location' => 4, 'value' => $totalDebet, 'columnType' => 'currency'],
             ];
         }
         return response()->json($response);

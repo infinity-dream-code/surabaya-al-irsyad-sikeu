@@ -168,7 +168,7 @@
                     document.getElementsByClassName('saldo-siswa')[0].innerHTML = total;
 
                     let totalRow = $('<tr class="custom-footer"></tr>');
-                    totalRow.append('<th colspan="3" class="fw-bolder">TOTAL SALDO</th>');
+                    totalRow.append('<th colspan="4" class="fw-bolder">TOTAL SALDO</th>');
                     totalRow.append(`<th colspan="2" class="fw-bolder text-end">${total}</th>`);
                     $(`#${dtOptions.tableId} tfoot`).append(totalRow);
                 },300)
