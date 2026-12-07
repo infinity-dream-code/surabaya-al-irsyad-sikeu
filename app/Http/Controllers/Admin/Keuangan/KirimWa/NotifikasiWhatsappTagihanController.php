@@ -267,7 +267,10 @@ class NotifikasiWhatsappTagihanController extends Controller
         $siswas = scctcust::query()
             ->whereIn('CUSTID', $custIds)
             ->when($this->sekolah, fn ($q) => $q->where('CODE02', $this->sekolah))
-            ->select(['CUSTID', 'NO_WA', 'NMCUST', 'NOCUST', 'GENUS'])
+            ->select([
+                'CUSTID', 'NO_WA', 'NMCUST', 'NOCUST', 'GENUS',
+                'CODE02', 'DESC02', 'DESC03',
+            ])
             ->get();
 
         $items = [];
@@ -295,12 +298,19 @@ class NotifikasiWhatsappTagihanController extends Controller
                 $rincian .= '- ' . $bill->BILLNM . ': Rp *' . number_format((int) $bill->BILLAM, 0, ',', '.') . "*\n";
             }
             $jumlah = 'Rp *' . number_format((int) $bills->sum('BILLAM'), 0, ',', '.') . '*';
-            $message = WhatsappHelper::composeTagihanMessage(
-                (string) ($siswa->NMCUST ?? ''),
-                $siswa->GENUS,
-                $jumlah,
-                $rincian
-            );
+            $nis = (string) ($siswa->NOCUST ?? '');
+            $kelas = trim(($siswa->DESC02 ?? '') . ' ' . ($siswa->DESC03 ?? ''));
+            $message = WhatsappHelper::composeTagihanMessage([
+                'nama_siswa' => (string) ($siswa->NMCUST ?? ''),
+                'ortu' => (string) ($siswa->GENUS ?? ''),
+                'nis' => $nis,
+                'no_va' => $nis !== '' ? scctcust::showVA($nis) : '',
+                'no_wa' => (string) ($siswa->NO_WA ?? ''),
+                'unit' => (string) ($siswa->CODE02 ?? ''),
+                'kelas' => $kelas,
+                'jumlah_tagihan' => $jumlah,
+                'rincian' => $rincian,
+            ]);
 
             $waUrl = WhatsappHelper::waMeUrl($siswa->NO_WA, $message);
             if (!$waUrl) {

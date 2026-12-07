@@ -224,6 +224,13 @@ Route::prefix("admin")
                         Route::post("get-kelas", "getKelas")->name("get-kelas");
                         Route::post("send-wa", "sendWa")->name("send-wa");
                     });
+
+                Route::controller(\App\Http\Controllers\Admin\Keuangan\KirimWa\RedaksiWaTagihanController::class)
+                    ->prefix("redaksi-wa-tagihan")->name("redaksi-wa-tagihan.")->group(function () {
+                        Route::get("/", "index")->name("index");
+                        Route::post("/", "store")->name("store");
+                        Route::post("reset", "reset")->name("reset");
+                    });
             });
 
             Route::prefix("penerimaan-siswa")->name("penerimaan-siswa.")->group(function () {

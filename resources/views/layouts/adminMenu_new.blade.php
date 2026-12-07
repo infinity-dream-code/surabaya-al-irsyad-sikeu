@@ -123,6 +123,11 @@
                                 <div data-i18n="Notif WA Tagihan">Notif WA Tagihan</div>
                             </a>
                         </li>
+                        <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa/redaksi-wa-tagihan*']) ? 'active' : '' }}">
+                            <a href="{{ route('admin.keuangan.kirim-wa.redaksi-wa-tagihan.index') }}" class="menu-link">
+                                <div data-i18n="Redaksi WA Tagihan">Redaksi WA Tagihan</div>
+                            </a>
+                        </li>
                     </ul>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/manual-pembayaran*']) ? 'active' : '' }}">
