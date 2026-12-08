@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\mst_kelas;
 use App\Models\mst_sekolah;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,24 +26,6 @@ class UnitScope
     }
 
     /**
-     * Filter siswa/tagihan by unit login (fid = scctcust.CODE01).
-     */
-    public static function applyCustScope($query, string $table = 'scctcust'): void
-    {
-        $unit = self::schoolCode();
-        if ($unit === null) {
-            return;
-        }
-
-        $query->where(function ($q) use ($table, $unit) {
-            $q->whereRaw('TRIM(CAST(' . $table . '.CODE01 AS CHAR)) = ?', [$unit])
-                ->orWhereRaw('UPPER(TRIM(' . $table . '.DESC01)) = UPPER(?)', [$unit]);
-        });
-    }
-
-    /**
-     * mst_sekolah hanya punya CODE01 + DESC01 (tidak ada CODE02).
-     *
      * @return list<string>
      */
     public static function schoolCodes(): array
@@ -52,7 +35,7 @@ class UnitScope
             return [];
         }
 
-        return mst_sekolah::query()
+        $codes = mst_sekolah::query()
             ->where(function ($q) use ($unit) {
                 $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$unit])
                     ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
@@ -63,25 +46,64 @@ class UnitScope
             ->unique()
             ->values()
             ->all();
+
+        if (empty($codes)) {
+            $codes = [$unit];
+        }
+
+        return $codes;
+    }
+
+    /**
+     * Filter siswa by unit login:
+     * 1) scctcust.CODE01 = cyber_key.fid / mst_sekolah.CODE01
+     * 2) fallback legacy: siswa di kelas yang kelompok-nya = CODE01
+     */
+    public static function applyCustScope($query, string $table = 'scctcust'): void
+    {
+        $codes = self::schoolCodes();
+        if (empty($codes)) {
+            return;
+        }
+
+        $kelasIds = mst_kelas::query()
+            ->where(function ($q) use ($codes) {
+                foreach ($codes as $code) {
+                    $q->orWhereRaw('TRIM(CAST(kelompok AS CHAR)) = ?', [$code]);
+                }
+            })
+            ->pluck('id')
+            ->map(fn ($id) => trim((string) $id))
+            ->filter(fn ($id) => $id !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        $query->where(function ($q) use ($table, $codes, $kelasIds) {
+            $q->where(function ($inner) use ($table, $codes) {
+                foreach ($codes as $code) {
+                    $inner->orWhereRaw('TRIM(CAST(' . $table . '.CODE01 AS CHAR)) = ?', [$code]);
+                }
+            });
+
+            if (!empty($kelasIds)) {
+                $q->orWhereIn($table . '.CODE03', $kelasIds);
+            }
+        });
     }
 
     public static function applyKelasScope($query): void
     {
         $codes = self::schoolCodes();
         if (empty($codes)) {
-            $unit = self::schoolCode();
-            if ($unit === null) {
-                return;
-            }
-            $query->where(function ($q) use ($unit) {
-                $q->where('kelompok', $unit)->orWhere('unit', $unit);
-            });
-
             return;
         }
 
+        // mst_kelas.kelompok = mst_sekolah.CODE01
         $query->where(function ($q) use ($codes) {
-            $q->whereIn('kelompok', $codes)->orWhereIn('unit', $codes);
+            foreach ($codes as $code) {
+                $q->orWhereRaw('TRIM(CAST(kelompok AS CHAR)) = ?', [$code]);
+            }
         });
     }
 }

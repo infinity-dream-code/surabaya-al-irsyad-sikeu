@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Keuangan\TagihanSiswa;
 
 use App\Http\Controllers\Controller;
 use App\Support\PerNisMatrixPdf;
+use App\Support\UnitScope;
 use App\Models\mst_kelas;
 use App\Models\mst_sekolah;
 use App\Models\mst_tagihan;
@@ -69,36 +70,12 @@ class RekapTagihanController extends Controller
 
     private function applyUnitScope($query, string $table = 'scctcust'): void
     {
-        if (blank($this->sekolah)) {
-            return;
-        }
-
-        $unit = trim((string) $this->sekolah);
-        $query->where(function ($q) use ($table, $unit) {
-            $q->where($table . '.CODE01', $unit)
-                ->orWhere($table . '.CODE02', $unit)
-                ->orWhereRaw('UPPER(TRIM(' . $table . '.DESC01)) = UPPER(?)', [$unit]);
-        });
+        UnitScope::applyCustScope($query, $table);
     }
 
     private function resolveScopedSchoolCodes(): array
     {
-        if (blank($this->sekolah)) {
-            return [];
-        }
-
-        $unit = trim((string) $this->sekolah);
-        return mst_sekolah::query()
-            ->where(function ($q) use ($unit) {
-                $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$unit])
-                    ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
-            })
-            ->pluck('CODE01')
-            ->map(fn($code) => trim((string) $code))
-            ->filter(fn($code) => $code !== '')
-            ->unique()
-            ->values()
-            ->all();
+        return UnitScope::schoolCodes();
     }
 
     public function index()

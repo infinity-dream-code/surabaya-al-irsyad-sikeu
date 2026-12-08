@@ -261,15 +261,20 @@ class CekPelunasanController extends Controller
             });
         UnitScope::applyCustScope($query);
 
-        $totalRecords = Cache::remember('total_penerimaan_count', 600, function () {
-            return scctbill::select('count(*) as allcount')
+        $scopeKey = md5(json_encode(UnitScope::schoolCodes()));
+        $totalRecords = Cache::remember('cek_pelunasan_total_count_' . $scopeKey, 600, function () {
+            $countQuery = scctbill::query()
+                ->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
                 ->where('scctbill.FSTSBolehBayar', 1)
-                ->count();
+                ->where('scctcust.STCUST', 1);
+            UnitScope::applyCustScope($countQuery);
+
+            return (clone $countQuery)->count('scctbill.AA');
         });
 
         $totalRecordswithFilter = (clone $query)->count();
 
-        $rowperpage = $rowperpage == "poll" ? $totalRecords : $rowperpage;
+        $rowperpage = $rowperpage == "poll" ? $totalRecordswithFilter : $rowperpage;
         $recordsQuery = (clone $query)
             ->orderByRaw("CASE WHEN scctcust.NOCUST IS NULL OR TRIM(CAST(scctcust.NOCUST AS CHAR)) = '' OR scctcust.NOCUST = '-' THEN 1 ELSE 0 END ASC")
             ->orderBy('scctcust.NOCUST', 'asc')
