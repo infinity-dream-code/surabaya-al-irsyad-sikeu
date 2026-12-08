@@ -432,19 +432,13 @@ class BuatTagihanController extends Controller
     }
 
     /**
-     * Base BILLNM: pakai Nama Tagihan. Jika yang dipilih ternyata nama akun detail → pakai SPP.
+     * Base BILLNM: selalu dari dropdown Nama Tagihan (mis. PMB / SPP).
+     * Jangan override ke SPP hanya karena nama sama dengan akun detail di tabel bawah.
      */
     private function resolveBillNmBase(Request $request): string
     {
         $nama = trim((string) $request->input('nama_tagihan', ''));
-        $detailNames = collect($request->input('tagihan', []))
-            ->map(fn ($item) => trim((string) (($item['nama_akun'] ?? ''))))
-            ->filter()
-            ->map(fn ($n) => mb_strtoupper($n))
-            ->unique()
-            ->all();
-
-        if ($nama !== '' && !in_array(mb_strtoupper($nama), $detailNames, true)) {
+        if ($nama !== '') {
             return u_akun::where('NamaAkun', $nama)->value('NamaAkun') ?? $nama;
         }
 
