@@ -906,7 +906,14 @@
                         .map(h => ({text: h, style: 'tableHeader'}))
                 ];
 
+                let grandTotal = 0;
+                const perItem = {};
                 rows.forEach((item, index) => {
+                    const amount = Number(item.BILLAM) || 0;
+                    grandTotal += amount;
+                    const nama = String(item.BILLNM || '-').trim() || '-';
+                    perItem[nama] = (perItem[nama] || 0) + amount;
+
                     const tanggalBayar = item.PAIDDT
                         ? new Date(item.PAIDDT).toLocaleString('id-ID', {
                             weekday: 'long',
@@ -926,12 +933,35 @@
                         {text: item.CODE02 ?? '-', border: [true, true, true, true]},
                         {text: `${item.DESC02 ?? ''} ${item.DESC03 ?? ''}`.trim() || '-', border: [true, true, true, true]},
                         {text: item.BILLNM ?? '-', border: [true, true, true, true]},
-                        {text: formatRupiah(item.BILLAM ?? 0), alignment: 'right', border: [true, true, true, true]},
+                        {text: formatRupiah(amount), alignment: 'right', border: [true, true, true, true]},
                         {text: formatMetodePembayaran(item.FIDBANK ?? ''), border: [true, true, true, true]},
                         {text: tanggalBayar, border: [true, true, true, true]},
                         {text: item.BTA ?? '-', border: [true, true, true, true]},
                     ]);
                 });
+
+                tableBody.push([
+                    {text: 'TOTAL', colSpan: 6, style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                    {}, {}, {}, {}, {},
+                    {text: formatRupiah(grandTotal), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                    {text: '', border: [true, true, true, true]},
+                    {text: '', border: [true, true, true, true]},
+                    {text: '', border: [true, true, true, true]},
+                ]);
+
+                const summaryBody = [
+                    ['Nama Tagihan', 'Total'].map(h => ({text: h, style: 'tableHeader'}))
+                ];
+                Object.keys(perItem).sort((a, b) => a.localeCompare(b)).forEach((nama) => {
+                    summaryBody.push([
+                        {text: nama, border: [true, true, true, true]},
+                        {text: formatRupiah(perItem[nama]), alignment: 'right', border: [true, true, true, true]},
+                    ]);
+                });
+                summaryBody.push([
+                    {text: 'Total', style: 'tableHeader', border: [true, true, true, true]},
+                    {text: formatRupiah(grandTotal), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                ]);
 
                 generatePdf('REKAP PEMBAYARAN SISWA', [
                     {
@@ -947,6 +977,24 @@
                         },
                         margin: [0, 0, 0, 10],
                         fontSize: 8
+                    },
+                    {
+                        text: 'TOTAL PER ITEM',
+                        bold: true,
+                        fontSize: 10,
+                        margin: [0, 4, 0, 4]
+                    },
+                    {
+                        table: {
+                            widths: ['70%', '30%'],
+                            body: summaryBody
+                        },
+                        layout: {
+                            fillColor: (rowIndex) => rowIndex === 0 ? '#ededed' : null,
+                            hLineWidth: () => 0.5,
+                            vLineWidth: () => 0.5
+                        },
+                        fontSize: 9
                     }
                 ]);
             }
@@ -1192,6 +1240,21 @@
                     ];
 
                     let total = 0;
+                    let totalLunas = 0;
+                    let totalBelum = 0;
+                    const perItem = {};
+                    const formatDateTime = (val) => {
+                        if (!val) return '-';
+                        const dt = new Date(val);
+                        if (Number.isNaN(dt.getTime())) return '-';
+                        const dd = String(dt.getDate()).padStart(2, '0');
+                        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                        const yyyy = dt.getFullYear();
+                        const hh = String(dt.getHours()).padStart(2, '0');
+                        const mi = String(dt.getMinutes()).padStart(2, '0');
+                        const ss = String(dt.getSeconds()).padStart(2, '0');
+                        return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+                    };
                     const sortedTagihans = [...(data.tagihans || [])].sort((a, b) => {
                         const urutA = Number(a?.FUrutan ?? 0);
                         const urutB = Number(b?.FUrutan ?? 0);
@@ -1200,47 +1263,51 @@
                     });
 
                     sortedTagihans.forEach((item, index) => {
-                        const formatDateTime = (val) => {
-                            if (!val) return '-';
-                            const dt = new Date(val);
-                            if (Number.isNaN(dt.getTime())) return '-';
-                            const dd = String(dt.getDate()).padStart(2, '0');
-                            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-                            const yyyy = dt.getFullYear();
-                            const hh = String(dt.getHours()).padStart(2, '0');
-                            const mi = String(dt.getMinutes()).padStart(2, '0');
-                            const ss = String(dt.getSeconds()).padStart(2, '0');
-                            return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
-                        };
-                        const tanggalBayar = item.PAIDDT
-                            ? formatDateTime(item.PAIDDT)
-                            : '-';
+                        const amount = Number(item.BILLAM) || 0;
+                        const isLunas = Number(item.PAIDST) === 1;
+                        const tanggalBayar = item.PAIDDT ? formatDateTime(item.PAIDDT) : '-';
                         tableBody.push([
                             {text: String(index + 1), alignment: 'center', border: [true, true, true, true]},
                             {text: tanggalBayar, border: [true, true, true, true]},
                             {text: item.BTA || '-', border: [true, true, true, true]},
                             {text: item.BILLNM || '-', border: [true, true, true, true]},
-                            {text: formatRupiah(item.BILLAM), alignment: 'right', border: [true, true, true, true]},
-                            {text: 'LUNAS', alignment: 'center', border: [true, true, true, true]}
+                            {text: formatRupiah(amount), alignment: 'right', border: [true, true, true, true]},
+                            {
+                                text: isLunas ? 'LUNAS' : 'BELUM LUNAS',
+                                alignment: 'center',
+                                border: [true, true, true, true]
+                            }
                         ]);
 
-                        total += item.BILLAM;
+                        total += amount;
+                        if (isLunas) totalLunas += amount;
+                        else totalBelum += amount;
+
+                        const nama = String(item.BILLNM || '-').trim() || '-';
+                        if (!perItem[nama]) perItem[nama] = {total: 0, lunas: 0, belum: 0};
+                        perItem[nama].total += amount;
+                        if (isLunas) perItem[nama].lunas += amount;
+                        else perItem[nama].belum += amount;
                     });
 
                     tableBody.push([
-                        {text: 'Total', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        {text: 'Total Belum Lunas', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
                         '', '', '',
-                        {
-                            text: formatRupiah(total),
-                            style: 'tableHeader',
-                            alignment: 'right',
-                            border: [true, true, true, true]
-                        },
-                        {
-                            text: '',
-                            border: [true, true, true, true]
-                        }
-                    ])
+                        {text: formatRupiah(totalBelum), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
+                    tableBody.push([
+                        {text: 'Total Lunas', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        '', '', '',
+                        {text: formatRupiah(totalLunas), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
+                    tableBody.push([
+                        {text: 'Total Semua', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        '', '', '',
+                        {text: formatRupiah(total), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
 
                     bodyContent.push({
                         table: {
@@ -1252,7 +1319,46 @@
                             hLineWidth: () => 0.5,
                             vLineWidth: () => 0.5
                         },
-                        margin: [0, 0, 0, 0],
+                        margin: [0, 0, 0, 10],
+                        fontSize: 9
+                    });
+
+                    const summaryBody = [
+                        ['Nama Tagihan', 'Belum Lunas', 'Lunas', 'Total']
+                            .map(h => ({text: h, style: 'tableHeader'}))
+                    ];
+                    Object.keys(perItem).sort((a, b) => a.localeCompare(b)).forEach((nama) => {
+                        const row = perItem[nama];
+                        summaryBody.push([
+                            {text: nama, border: [true, true, true, true]},
+                            {text: formatRupiah(row.belum), alignment: 'right', border: [true, true, true, true]},
+                            {text: formatRupiah(row.lunas), alignment: 'right', border: [true, true, true, true]},
+                            {text: formatRupiah(row.total), alignment: 'right', border: [true, true, true, true]},
+                        ]);
+                    });
+                    summaryBody.push([
+                        {text: 'Total', style: 'tableHeader', border: [true, true, true, true]},
+                        {text: formatRupiah(totalBelum), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: formatRupiah(totalLunas), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: formatRupiah(total), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                    ]);
+
+                    bodyContent.push({
+                        text: 'TOTAL PER ITEM',
+                        bold: true,
+                        fontSize: 10,
+                        margin: [0, 4, 0, 4]
+                    });
+                    bodyContent.push({
+                        table: {
+                            widths: ['40%', '20%', '20%', '20%'],
+                            body: summaryBody
+                        },
+                        layout: {
+                            fillColor: rowIndex => rowIndex === 0 ? '#ededed' : null,
+                            hLineWidth: () => 0.5,
+                            vLineWidth: () => 0.5
+                        },
                         fontSize: 9
                     });
 

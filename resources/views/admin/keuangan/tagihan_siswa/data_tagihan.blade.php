@@ -1072,6 +1072,9 @@
                     ];
 
                     let total = 0;
+                    let totalLunas = 0;
+                    let totalBelum = 0;
+                    const perItem = {};
                     const sortedTagihans = [...(data.tagihans || [])].sort((a, b) => {
                         const urutA = Number(a?.FUrutan ?? 0);
                         const urutB = Number(b?.FUrutan ?? 0);
@@ -1080,6 +1083,8 @@
                     });
 
                     sortedTagihans.forEach((item, index) => {
+                        const amount = Number(item.BILLAM) || 0;
+                        const isLunas = Number(item.PAIDST) === 1;
                         const tanggalBayar = item.PAIDDT
                             ? new Date(item.PAIDDT).toLocaleString('id-ID', {
                                 day: '2-digit',
@@ -1094,33 +1099,43 @@
                             {text: tanggalBayar, border: [true, true, true, true]},
                             {text: item.BTA || '-', border: [true, true, true, true]},
                             {text: item.BILLNM || '-', border: [true, true, true, true]},
-                            {text: formatRupiah(item.BILLAM), alignment: 'right', border: [true, true, true, true]},
+                            {text: formatRupiah(amount), alignment: 'right', border: [true, true, true, true]},
                             {
-                                text: Number(item.PAIDST) === 1 ? 'LUNAS' : 'BELUM LUNAS',
+                                text: isLunas ? 'LUNAS' : 'BELUM LUNAS',
                                 alignment: 'center',
                                 border: [true, true, true, true]
                             }
                         ]);
 
-                        total += item.BILLAM;
+                        total += amount;
+                        if (isLunas) totalLunas += amount;
+                        else totalBelum += amount;
+
+                        const nama = String(item.BILLNM || '-').trim() || '-';
+                        if (!perItem[nama]) perItem[nama] = {total: 0, lunas: 0, belum: 0};
+                        perItem[nama].total += amount;
+                        if (isLunas) perItem[nama].lunas += amount;
+                        else perItem[nama].belum += amount;
                     });
 
                     tableBody.push([
-                        {text: 'Total', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
-                        '',
-                        '',
-                        '',
-                        {
-                            text: formatRupiah(total),
-                            style: 'tableHeader',
-                            alignment: 'right',
-                            border: [true, true, true, true]
-                        },
-                        {
-                            text: '',
-                            border: [true, true, true, true]
-                        }
-                    ])
+                        {text: 'Total Belum Lunas', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        '', '', '',
+                        {text: formatRupiah(totalBelum), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
+                    tableBody.push([
+                        {text: 'Total Lunas', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        '', '', '',
+                        {text: formatRupiah(totalLunas), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
+                    tableBody.push([
+                        {text: 'Total Semua', colSpan: 4, style: 'tableHeader', border: [true, true, true, true]},
+                        '', '', '',
+                        {text: formatRupiah(total), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: '', border: [true, true, true, true]}
+                    ]);
 
                     bodyContent.push({
                         table: {
@@ -1132,7 +1147,46 @@
                             hLineWidth: () => 0.5,
                             vLineWidth: () => 0.5
                         },
-                        margin: [0, 0, 0, 0],
+                        margin: [0, 0, 0, 10],
+                        fontSize: 9
+                    });
+
+                    const summaryBody = [
+                        ['Nama Tagihan', 'Belum Lunas', 'Lunas', 'Total']
+                            .map(h => ({text: h, style: 'tableHeader'}))
+                    ];
+                    Object.keys(perItem).sort((a, b) => a.localeCompare(b)).forEach((nama) => {
+                        const row = perItem[nama];
+                        summaryBody.push([
+                            {text: nama, border: [true, true, true, true]},
+                            {text: formatRupiah(row.belum), alignment: 'right', border: [true, true, true, true]},
+                            {text: formatRupiah(row.lunas), alignment: 'right', border: [true, true, true, true]},
+                            {text: formatRupiah(row.total), alignment: 'right', border: [true, true, true, true]},
+                        ]);
+                    });
+                    summaryBody.push([
+                        {text: 'Total', style: 'tableHeader', border: [true, true, true, true]},
+                        {text: formatRupiah(totalBelum), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: formatRupiah(totalLunas), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                        {text: formatRupiah(total), style: 'tableHeader', alignment: 'right', border: [true, true, true, true]},
+                    ]);
+
+                    bodyContent.push({
+                        text: 'TOTAL PER ITEM',
+                        bold: true,
+                        fontSize: 10,
+                        margin: [0, 4, 0, 4]
+                    });
+                    bodyContent.push({
+                        table: {
+                            widths: ['40%', '20%', '20%', '20%'],
+                            body: summaryBody
+                        },
+                        layout: {
+                            fillColor: rowIndex => rowIndex === 0 ? '#ededed' : null,
+                            hLineWidth: () => 0.5,
+                            vLineWidth: () => 0.5
+                        },
                         fontSize: 9
                     });
 

@@ -718,12 +718,11 @@ class DataPenerimaanController extends Controller
             return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
         }
 
+        // Semua tagihan siswa: lunas + belum lunas (filter bank/tanggal hanya untuk yang lunas)
         $tagihans = scctbill::query()
             ->leftJoin('scctcust', 'scctcust.CUSTID', '=', 'scctbill.CUSTID')
             ->where('scctbill.CUSTID', $custid)
-            ->where('scctbill.PAIDST', 1)
             ->where('scctbill.FSTSBolehBayar', 1)
-            ->whereNotNull('scctbill.PAIDDT')
             ->when(!blank($request->input('filter.tahun_akademik')) && strtolower((string)$request->input('filter.tahun_akademik')) !== 'all', function ($q) use ($request) {
                 $q->where('scctbill.BTA', $request->input('filter.tahun_akademik'));
             })
@@ -741,15 +740,25 @@ class DataPenerimaanController extends Controller
                 }
             })
             ->when(!blank($request->input('filter.bank')) && strtolower((string)$request->input('filter.bank')) !== 'all', function ($q) use ($request) {
-                $q->where('scctbill.FIDBANK', $request->input('filter.bank'));
+                $bank = $request->input('filter.bank');
+                $q->where(function ($inner) use ($bank) {
+                    $inner->where('scctbill.PAIDST', 0)
+                        ->orWhere('scctbill.FIDBANK', $bank);
+                });
             })
             ->when(!blank($request->input('filter.dari_tanggal')) && preg_match('/^\d{2}-\d{2}-\d{4}$/', (string)$request->input('filter.dari_tanggal')), function ($q) use ($request) {
                 $startDate = Carbon::createFromFormat('d-m-Y', (string)$request->input('filter.dari_tanggal'))->startOfDay();
-                $q->where('scctbill.PAIDDT', '>=', $startDate);
+                $q->where(function ($inner) use ($startDate) {
+                    $inner->where('scctbill.PAIDST', 0)
+                        ->orWhere('scctbill.PAIDDT', '>=', $startDate);
+                });
             })
             ->when(!blank($request->input('filter.sampai_tanggal')) && preg_match('/^\d{2}-\d{2}-\d{4}$/', (string)$request->input('filter.sampai_tanggal')), function ($q) use ($request) {
                 $endDate = Carbon::createFromFormat('d-m-Y', (string)$request->input('filter.sampai_tanggal'))->endOfDay();
-                $q->where('scctbill.PAIDDT', '<=', $endDate);
+                $q->where(function ($inner) use ($endDate) {
+                    $inner->where('scctbill.PAIDST', 0)
+                        ->orWhere('scctbill.PAIDDT', '<=', $endDate);
+                });
             })
             ->select([
                 'scctbill.BILLNM',
@@ -761,13 +770,13 @@ class DataPenerimaanController extends Controller
                 'scctbill.FIDBANK',
                 'scctbill.FUrutan',
             ])
-            ->orderBy('scctbill.FUrutan', 'asc')
+            ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
             ->orderBy('scctbill.PAIDDT', 'desc')
             ->get()
             ->values();
 
         if ($tagihans->isEmpty()) {
-            return response()->json(['message' => 'Data pembayaran tidak ditemukan'], 422);
+            return response()->json(['message' => 'Data tagihan tidak ditemukan'], 422);
         }
 
         return response()->json([

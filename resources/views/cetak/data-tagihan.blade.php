@@ -241,7 +241,10 @@
             </tr>
             </thead>
             <tbody>
-            @php $BTASekarang = null; @endphp
+            @php
+                $BTASekarang = null;
+                $totalItem = 0;
+            @endphp
             @foreach($post['tagihans'] as $item)
                 <tr>
                     @php
@@ -250,6 +253,7 @@
                         $nextNis = false;
                         $beforeNis = false;
                         $nisClass = null;
+                        $totalItem += (float) ($item['BILLAM'] ?? 0);
                         if (isset($post->tagihans[$loop->index + 1]) && $post->tagihans[$loop->index + 1]['nocust'] == $item['nocust']) {
                             $nextNis = true;
                         }
@@ -274,6 +278,12 @@
                 </tr>
             @endforeach
             </tbody>
+            <tfoot>
+            <tr>
+                <td colspan="4" class="text-end"><strong>Total {{ $post->tagihan }}</strong></td>
+                <td class="text-end"><strong>@rupiah($totalItem)</strong></td>
+            </tr>
+            </tfoot>
         </table>
         <br>
     @endif

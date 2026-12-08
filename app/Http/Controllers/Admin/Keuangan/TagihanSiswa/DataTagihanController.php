@@ -566,34 +566,68 @@ class DataTagihanController extends Controller
 
     public function cetakKartuSiswa(Request $request)
     {
-        $filter = $request;
-        if (!$filter['custid']) return response()->json(['error' => 'Siswa tidak ditemukan']);
-        $filter['draw'] = 2;
-        $filter['start'] = 0;
-        $filter['length'] = "poll";
-
-        $siswa = scctcust::where('custid', $filter['custid'])->first();
-        if (!$siswa) return response()->json(['error' => 'Siswa tidak ditemukan']);
-
-        $request->merge([
-            'filter' => array_merge($request->input('filter', []), [
-                'custid' => $filter['custid']
-            ])
-        ]);
-
-        $filter = $request;
-        $tagihans = $this->getData($filter);
-
-        try {
-            $tagihans = json_decode(json_encode($tagihans), true);
-            $tagihans = $tagihans['original']['data'];
-            if (!$tagihans) return response()->json(['message' => 'Tagihan Tidak Ditemukan'], 422);
-            return response()->json(['tagihans' => $tagihans, 'siswa' => $siswa], 200);
-//            $pdf = Pdf::loadView('pdf.data_tagihan.kartu-siswa', ['tagihans' => $tagihans, 'siswa' => $siswa, 'tanda_tangan' => $tanda_tangan]);
-//            return $pdf->download('kartu-siswa.pdf');
-        } catch (\Dompdf\Exception $e) {
-            return response()->json(['message' => 'Tagihan Tidak Ditemukan', 'error' => $e], 422);
+        $custid = $request->input('custid');
+        if (!$custid) {
+            return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
         }
+
+        $siswa = scctcust::where('CUSTID', $custid)->first();
+        if (!$siswa) {
+            return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
+        }
+
+        // Semua tagihan siswa: lunas + belum lunas
+        $tagihans = scctbill::query()
+            ->leftJoin('scctcust', 'scctcust.CUSTID', '=', 'scctbill.CUSTID')
+            ->where('scctbill.CUSTID', $custid)
+            ->where('scctbill.FSTSBolehBayar', 1)
+            ->when(!blank($request->input('filter.tahun_akademik')) && strtolower((string) $request->input('filter.tahun_akademik')) !== 'all', function ($q) use ($request) {
+                $q->where('scctbill.BTA', $request->input('filter.tahun_akademik'));
+            })
+            ->when(!blank($request->input('filter.post')), function ($q) use ($request) {
+                $post = $request->input('filter.post');
+                if (is_array($post)) {
+                    $post = collect($post)->filter(fn ($item) => !blank($item) && strtolower((string) $item) !== 'all')->values()->all();
+                    if (!empty($post)) {
+                        $q->whereIn('scctbill.BILLNM', $post);
+                    }
+                    return;
+                }
+                if (strtolower((string) $post) !== 'all') {
+                    $q->where('scctbill.BILLNM', $post);
+                }
+            })
+            ->select([
+                'scctbill.AA',
+                'scctbill.CUSTID',
+                'scctbill.BILLNM',
+                'scctbill.BILLAC',
+                'scctbill.BILLAM',
+                'scctbill.BTA',
+                'scctbill.PAIDDT',
+                'scctbill.PAIDST',
+                'scctbill.FIDBANK',
+                'scctbill.FUrutan',
+                'scctcust.NOCUST',
+                'scctcust.NUM2ND',
+                'scctcust.NMCUST',
+                'scctcust.CODE02',
+                'scctcust.DESC02',
+                'scctcust.DESC03',
+            ])
+            ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
+            ->orderBy('scctbill.AA', 'asc')
+            ->get()
+            ->values();
+
+        if ($tagihans->isEmpty()) {
+            return response()->json(['message' => 'Tagihan Tidak Ditemukan'], 422);
+        }
+
+        return response()->json([
+            'siswa' => $siswa,
+            'tagihans' => $tagihans,
+        ], 200);
     }
 
     public function getData(Request $request)
