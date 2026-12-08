@@ -49,7 +49,7 @@ Route::prefix('approval-prestasi')
 
 Route::prefix("admin")
     ->name("admin.")
-    ->middleware(["auth", "check.roles:admin"])
+    ->middleware(["auth", "check.roles:admin", "unit.menu"])
     ->group(function () {
         Route::get("/", [AdminController::class, "index"])->name("index");
 

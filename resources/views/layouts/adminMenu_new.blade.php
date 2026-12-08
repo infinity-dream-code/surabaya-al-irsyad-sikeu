@@ -1,3 +1,6 @@
+@php
+    $isUnitUser = Auth::check() && method_exists(Auth::user(), 'isUnitScoped') && Auth::user()->isUnitScoped();
+@endphp
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
     <div class="app-brand demo">
         <a href="{{route('admin.index')}}" class="app-brand-link">
@@ -26,6 +29,7 @@
             </a>
         </li>
 
+        @unless($isUnitUser)
         <li class="menu-item {{ Request::is(['admin/master-data*']) ? 'active open' : '' }}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon ri ri-database-2-line"></i>
@@ -74,6 +78,7 @@
                 </li>
             </ul>
         </li>
+        @endunless
 
         <li class="menu-item {{ Request::is(['admin/keuangan*']) ? 'active open' : '' }}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
@@ -86,6 +91,7 @@
                         <div data-i18n="Tagihan Siswa">Tagihan Siswa</div>
                     </a>
                     <ul class="menu-sub">
+                        @unless($isUnitUser)
                         <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/buat-tagihan*']) ? 'active' : '' }}">
                             <a href="{{ route('admin.keuangan.tagihan-siswa.buat-tagihan.index') }}" class="menu-link">
                                 <div data-i18n="Buat Tagihan">Buat Tagihan</div>
@@ -106,16 +112,19 @@
                                 <div data-i18n="Data Tagihan">Data Tagihan</div>
                             </a>
                         </li>
+                        @endunless
                         <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/rekap-tagihan*']) ? 'active' : '' }}">
                             <a href="{{ route('admin.keuangan.tagihan-siswa.rekap-tagihan.index') }}" class="menu-link">
                                 <div data-i18n="Rekap Tagihan">Rekap Tagihan</div>
                             </a>
                         </li>
+                        @unless($isUnitUser)
                         <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/tunggakan-siswa*']) ? 'active' : '' }}">
                             <a href="{{ route('admin.keuangan.tagihan-siswa.tunggakan-siswa.index') }}" class="menu-link">
                                 <div data-i18n="Tunggakan Siswa">Tunggakan Siswa</div>
                             </a>
                         </li>
+                        @endunless
                     </ul>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa*']) ? 'active open' : '' }}">
@@ -140,6 +149,7 @@
                         </li>
                     </ul>
                 </li>
+                @unless($isUnitUser)
                 <li class="menu-item {{ Request::is(['admin/keuangan/manual-pembayaran*']) ? 'active' : '' }}">
                     <a href="{{ route('admin.keuangan.manual-pembayaran.index') }}" class="menu-link">
                         <div data-i18n="Manual Pembayaran">Manual Pembayaran</div>
@@ -166,13 +176,6 @@
                                 <div data-i18n="Saldo Virtual Account">Saldo Virtual Account</div>
                             </a>
                         </li>
-                        {{-- Hidden for Al Irsyad Surabaya: Saldo Virtual SAKU
-                        <li class="menu-item {{ Request::is(['admin/keuangan/saldo/saldo-virtual-saku*']) ? 'active' : '' }}">
-                            <a href="{{ route('admin.keuangan.saldo.saldo-virtual-saku.index') }}" class="menu-link">
-                                <div data-i18n="Saldo Virtual SAKU">Saldo Virtual SAKU</div>
-                            </a>
-                        </li>
-                        --}}
                     </ul>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/hapus-tagihan*']) ? 'active' : '' }}">
@@ -180,11 +183,11 @@
                         <div data-i18n="Hapus Tagihan">Hapus Tagihan</div>
                     </a>
                 </li>
+                @endunless
             </ul>
         </li>
 
-        {{-- Hidden for Al Irsyad Surabaya: Laporan --}}
-
+        @unless($isUnitUser)
         <li class="menu-item {{ Request::is(['admin/manual-input*']) ? 'active open' : '' }}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon ri ri-edit-2-line"></i>
@@ -198,6 +201,7 @@
                 </li>
             </ul>
         </li>
+        @endunless
 
         <li class="menu-item {{ Request::is(['admin/rekap-data*']) ? 'active open' : '' }}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
@@ -210,11 +214,8 @@
                         <div data-i18n="Cek Pelunasan">Cek Pelunasan</div>
                     </a>
                 </li>
-                {{-- Hidden for Al Irsyad Surabaya: Cek Lunas Siswa --}}
             </ul>
         </li>
-
-        {{-- Hidden for Al Irsyad Surabaya: Pengumuman, Infaq, Update Musrifah --}}
 
         <li class="menu-item mt-auto pb-2">
             <a href="{{route('logout')}}" class="menu-link btn-danger text-white" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">

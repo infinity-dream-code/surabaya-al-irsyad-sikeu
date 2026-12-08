@@ -8,6 +8,7 @@ use App\Models\mst_tagihan;
 use App\Models\mst_thn_aka;
 use App\Models\scctbill;
 use App\Models\scctcust;
+use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -42,7 +43,9 @@ class CekPelunasanController extends Controller
             ->distinct()
             ->orderBy('thn_aka', 'desc')
             ->get();
-        $data['kelas'] = mst_kelas::get();
+        $kelasQuery = mst_kelas::query();
+        UnitScope::applyKelasScope($kelasQuery);
+        $data['kelas'] = $kelasQuery->get();
         $data['tagihan'] = mst_tagihan::orderBy('urut', 'asc')->get();
 
         return view('admin.rekap_data.cek_pelunasan.index_new', $data);
@@ -70,7 +73,9 @@ class CekPelunasanController extends Controller
         }
 
         $custid = $request->input('custid');
-        $siswa = scctcust::where('CUSTID', $custid)->first();
+        $siswaQuery = scctcust::where('CUSTID', $custid);
+        UnitScope::applyCustScope($siswaQuery);
+        $siswa = $siswaQuery->first();
         if (!$siswa) {
             return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
         }
@@ -254,6 +259,7 @@ class CekPelunasanController extends Controller
                     $filterQuery($query);
                 }
             });
+        UnitScope::applyCustScope($query);
 
         $totalRecords = Cache::remember('total_penerimaan_count', 600, function () {
             return scctbill::select('count(*) as allcount')

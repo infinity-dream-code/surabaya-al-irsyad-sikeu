@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\mst_kelas;
 use App\Models\mst_thn_aka;
 use App\Models\scctcust;
+use App\Support\UnitScope;
 use App\Support\WhatsappHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,11 +37,9 @@ class NotifikasiWhatsappController extends Controller
             ->whereNotNull('thn_aka')
             ->orderBy('thn_aka', 'desc')
             ->get();
-        $data['kelas'] = mst_kelas::select('jenjang', 'unit')
-            ->when($this->sekolah, fn ($q) => $q->where('unit', $this->sekolah))
-            ->distinct()
-            ->orderBy('unit')
-            ->get();
+        $kelasQuery = mst_kelas::select('jenjang', 'unit');
+        UnitScope::applyKelasScope($kelasQuery);
+        $data['kelas'] = $kelasQuery->distinct()->orderBy('unit')->get();
 
         return view('admin.keuangan.kirim_wa.notifikasi_whatsapp.index', $data);
     }
@@ -52,10 +51,9 @@ class NotifikasiWhatsappController extends Controller
 
         $kelas = mst_kelas::query()
             ->when($jenjang, fn ($q) => $q->where('jenjang', $jenjang))
-            ->when($unit, fn ($q) => $q->where('unit', $unit))
-            ->when($this->sekolah, fn ($q) => $q->where('unit', $this->sekolah))
-            ->orderBy('kelas')
-            ->get(['kelas', 'jenjang', 'unit']);
+            ->when($unit, fn ($q) => $q->where('unit', $unit));
+        UnitScope::applyKelasScope($kelas);
+        $kelas = $kelas->orderBy('kelas')->get(['kelas', 'jenjang', 'unit']);
 
         return response()->json($kelas);
     }
@@ -91,10 +89,9 @@ class NotifikasiWhatsappController extends Controller
             $nama = null;
         }
 
-        $siswa = scctcust::query()
+        $siswaQuery = scctcust::query()
             ->whereNotNull('CUSTID')
             ->where('STCUST', 1)
-            ->when($this->sekolah, fn ($q) => $q->where('CODE02', $this->sekolah))
             ->when($kelas, fn ($q) => $q->where('DESC03', 'like', $kelas))
             ->when($jenjang, fn ($q) => $q->where('DESC02', 'like', $jenjang))
             ->when($unit, fn ($q) => $q->where('CODE02', 'like', $unit))
@@ -110,7 +107,9 @@ class NotifikasiWhatsappController extends Controller
                 'DESC04 as thn_aka',
                 'NO_WA as nowa',
                 'NOCUST as nis',
-            ])
+            ]);
+        UnitScope::applyCustScope($siswaQuery);
+        $siswa = $siswaQuery
             ->orderBy('NOCUST')
             ->get()
             ->map(function ($item) {
@@ -133,8 +132,8 @@ class NotifikasiWhatsappController extends Controller
         $per = $request->input('per');
         $query = scctcust::query()
             ->select(['CUSTID', 'NMCUST', 'NOCUST', 'NO_WA'])
-            ->where('STCUST', 1)
-            ->when($this->sekolah, fn ($q) => $q->where('CODE02', $this->sekolah));
+            ->where('STCUST', 1);
+        UnitScope::applyCustScope($query);
 
         switch ($per) {
             case 'id_thn_aka':

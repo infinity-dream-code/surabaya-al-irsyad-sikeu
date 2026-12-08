@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\scctbill;
-use App\Models\scctcust;
+use App\Support\UnitScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,15 +29,18 @@ class AdminController extends Controller
         ];
 
         $today = Carbon::now();
+        $scoped = UnitScope::isScoped();
 
-        $taighanDibayar = Scctbill::select(
-            [
-                DB::raw('DATE(PAIDDT) as date'),
+        $taighanDibayarQuery = Scctbill::select([
+                DB::raw('DATE(scctbill.PAIDDT) as date'),
                 DB::raw('COUNT(*) as count')
             ])
-            ->where('PAIDDT', '>=', Carbon::now()->subDays(7))
-            ->where('FSTSBolehBayar', 1)
-            ->groupBy(DB::raw('DATE(PAIDDT)'))
+            ->when($scoped, fn ($q) => $q->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID'))
+            ->where('scctbill.PAIDDT', '>=', Carbon::now()->subDays(7))
+            ->where('scctbill.FSTSBolehBayar', 1);
+        UnitScope::applyCustScope($taighanDibayarQuery);
+        $taighanDibayar = $taighanDibayarQuery
+            ->groupBy(DB::raw('DATE(scctbill.PAIDDT)'))
             ->orderBy('date', 'ASC')
             ->get();
 
@@ -71,11 +74,15 @@ class AdminController extends Controller
             12 => 'Desember',
         ];
 
-        $tahunTersedia = Scctbill::where('PAIDST', 1)
-            ->where('FSTSBolehBayar', 1)
-            ->whereNotNull('PAIDDT')
-            ->selectRaw('YEAR(PAIDDT) as tahun')
-            ->distinct()
+        $tahunQuery = Scctbill::query()
+            ->when($scoped, fn ($q) => $q->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID'))
+            ->where('scctbill.PAIDST', 1)
+            ->where('scctbill.FSTSBolehBayar', 1)
+            ->whereNotNull('scctbill.PAIDDT')
+            ->selectRaw('YEAR(scctbill.PAIDDT) as tahun')
+            ->distinct();
+        UnitScope::applyCustScope($tahunQuery);
+        $tahunTersedia = $tahunQuery
             ->orderBy('tahun', 'desc')
             ->pluck('tahun')
             ->filter()
@@ -88,15 +95,18 @@ class AdminController extends Controller
             $tahunDipilih = $tahunTersedia[0] ?? Carbon::now()->year;
         }
 
-        $tagihanDibayarBulanan = Scctbill::select([
-                DB::raw('MONTH(PAIDDT) as bulan'),
+        $bulananQuery = Scctbill::select([
+                DB::raw('MONTH(scctbill.PAIDDT) as bulan'),
                 DB::raw('COUNT(*) as count'),
             ])
-            ->whereYear('PAIDDT', $tahunDipilih)
-            ->where('PAIDST', 1)
-            ->where('FSTSBolehBayar', 1)
-            ->whereNotNull('PAIDDT')
-            ->groupBy(DB::raw('MONTH(PAIDDT)'))
+            ->when($scoped, fn ($q) => $q->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID'))
+            ->whereYear('scctbill.PAIDDT', $tahunDipilih)
+            ->where('scctbill.PAIDST', 1)
+            ->where('scctbill.FSTSBolehBayar', 1)
+            ->whereNotNull('scctbill.PAIDDT');
+        UnitScope::applyCustScope($bulananQuery);
+        $tagihanDibayarBulanan = $bulananQuery
+            ->groupBy(DB::raw('MONTH(scctbill.PAIDDT)'))
             ->orderBy('bulan', 'ASC')
             ->get()
             ->keyBy('bulan');
@@ -114,7 +124,7 @@ class AdminController extends Controller
         $data['chartTagihanDibayarBulanan'] = $chartTagihanDibayarBulanan;
         $data['tahun_tahun'] = $tahunTersedia;
         $data['tahun_dipilih'] = $tahunDipilih;
-        $data['tagihan_baru_dibayar'] = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
+        $recentQuery = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
             ->select([
                 'scctbill.AA',
                 'scctbill.BILLNM',
@@ -131,28 +141,31 @@ class AdminController extends Controller
                 'scctcust.DESC04',
             ])->where('scctbill.PAIDST', 1)
             ->where('scctbill.FSTSBolehBayar', 1)
-            ->where('scctcust.STCUST', 1)
-            ->orderBy('PAIDDT', 'desc')->take(5)->get();
+            ->where('scctcust.STCUST', 1);
+        UnitScope::applyCustScope($recentQuery);
+        $data['tagihan_baru_dibayar'] = $recentQuery->orderBy('PAIDDT', 'desc')->take(5)->get();
 
-        $data['jumlah_tagihan_belum_dibayar'] = scctbill::where('PAIDST', 0)->count('AA') ?: 0;
-        $data['jumlah_tagihan_dibayar'] = scctbill::where('PAIDST', 1)->count('AA') ?: 0;
+        $belumQuery = scctbill::query()
+            ->when($scoped, fn ($q) => $q->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID'))
+            ->where('scctbill.PAIDST', 0);
+        UnitScope::applyCustScope($belumQuery);
+        $lunasQuery = scctbill::query()
+            ->when($scoped, fn ($q) => $q->leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID'))
+            ->where('scctbill.PAIDST', 1);
+        UnitScope::applyCustScope($lunasQuery);
+        $data['jumlah_tagihan_belum_dibayar'] = $belumQuery->count('scctbill.AA') ?: 0;
+        $data['jumlah_tagihan_dibayar'] = $lunasQuery->count('scctbill.AA') ?: 0;
 
         return view('admin.index', $data);
     }
 
     function formatDateIndonesian($date, $months)
     {
-        // Create a Carbon instance from the date
         $carbonDate = Carbon::parse($date);
-
-        // Get the day and month in English
         $day = $carbonDate->day;
         $monthName = $carbonDate->format('F');
-
-        // Translate month to Indonesian
         $monthIndonesian = $months[$monthName] ?? $monthName;
 
-        // Return formatted date
         return $monthIndonesian . ' ' . $day;
     }
 }

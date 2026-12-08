@@ -69,5 +69,6 @@ class Kernel extends HttpKernel
         'check.session' => \App\Http\Middleware\CheckSession::class,
         'check.roles' => \App\Http\Middleware\CheckUserRoles::class,
         'check.permissions' => \App\Http\Middleware\CheckUserPermissions::class,
+        'unit.menu' => \App\Http\Middleware\RestrictUnitMenuAccess::class,
     ];
 }

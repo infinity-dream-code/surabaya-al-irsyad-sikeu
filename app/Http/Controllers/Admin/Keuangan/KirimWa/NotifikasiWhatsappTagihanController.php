@@ -7,6 +7,7 @@ use App\Models\mst_kelas;
 use App\Models\mst_thn_aka;
 use App\Models\scctbill;
 use App\Models\scctcust;
+use App\Support\UnitScope;
 use App\Support\WhatsappHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,11 +38,9 @@ class NotifikasiWhatsappTagihanController extends Controller
             ->whereNotNull('thn_aka')
             ->orderBy('thn_aka', 'desc')
             ->get();
-        $data['kelas'] = mst_kelas::select('jenjang', 'unit')
-            ->when($this->sekolah, fn ($q) => $q->where('unit', $this->sekolah))
-            ->distinct()
-            ->orderBy('unit')
-            ->get();
+        $kelasQuery = mst_kelas::select('jenjang', 'unit');
+        UnitScope::applyKelasScope($kelasQuery);
+        $data['kelas'] = $kelasQuery->distinct()->orderBy('unit')->get();
         $data['columnsUrl'] = route('admin.keuangan.kirim-wa.notif-wa-tagihan.get-column');
         $data['datasUrl'] = route('admin.keuangan.kirim-wa.notif-wa-tagihan.get-data');
 
@@ -86,10 +85,9 @@ class NotifikasiWhatsappTagihanController extends Controller
 
         $kelas = mst_kelas::query()
             ->when($jenjang, fn ($q) => $q->where('jenjang', $jenjang))
-            ->when($unit, fn ($q) => $q->where('unit', $unit))
-            ->when($this->sekolah, fn ($q) => $q->where('unit', $this->sekolah))
-            ->orderBy('kelas')
-            ->get(['kelas', 'jenjang', 'unit']);
+            ->when($unit, fn ($q) => $q->where('unit', $unit));
+        UnitScope::applyKelasScope($kelas);
+        $kelas = $kelas->orderBy('kelas')->get(['kelas', 'jenjang', 'unit']);
 
         return response()->json($kelas);
     }
@@ -168,11 +166,7 @@ class NotifikasiWhatsappTagihanController extends Controller
             }
         }
 
-        if ($this->sekolah !== null) {
-            $filters[] = ['scctcust.CODE02', '=', $this->sekolah];
-        }
-
-        if (count($filters) < 1) {
+        if (count($filters) < 1 && !UnitScope::isScoped()) {
             return response()->json([
                 'draw' => $draw,
                 'recordsTotal' => 0,
@@ -192,8 +186,10 @@ class NotifikasiWhatsappTagihanController extends Controller
             ->where('scctbill.PAIDST', 0)
             ->where('scctbill.FSTSBolehBayar', 1)
             ->where('scctcust.STCUST', 1)
-            ->where(function ($q) use ($applyFilters) {
-                $applyFilters($q);
+            ->where(function ($q) use ($applyFilters, $filters) {
+                if (count($filters) > 0) {
+                    $applyFilters($q);
+                }
             })
             ->when($searchValue !== '', function ($q) use ($searchValue) {
                 $sanitize = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchValue);
@@ -203,6 +199,7 @@ class NotifikasiWhatsappTagihanController extends Controller
                     }
                 });
             });
+        UnitScope::applyCustScope($base);
 
         $totalFiltered = (clone $base)->distinct('scctbill.AA')->count('scctbill.AA');
 
@@ -264,14 +261,14 @@ class NotifikasiWhatsappTagihanController extends Controller
             return response()->json(['message' => 'Jumlah siswa tidak boleh lebih dari 100'], 422);
         }
 
-        $siswas = scctcust::query()
+        $siswaQuery = scctcust::query()
             ->whereIn('CUSTID', $custIds)
-            ->when($this->sekolah, fn ($q) => $q->where('CODE02', $this->sekolah))
             ->select([
                 'CUSTID', 'NO_WA', 'NMCUST', 'NOCUST', 'GENUS',
                 'CODE02', 'DESC02', 'DESC03',
-            ])
-            ->get();
+            ]);
+        UnitScope::applyCustScope($siswaQuery);
+        $siswas = $siswaQuery->get();
 
         $items = [];
         $skipped = 0;
