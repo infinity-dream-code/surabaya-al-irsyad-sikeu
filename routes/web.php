@@ -205,6 +205,15 @@ Route::prefix("admin")
                         Route::post("preview", "preview")->name("preview");
                         Route::post("execute", "copy")->name("execute");
                     });
+
+                Route::controller(\App\Http\Controllers\Admin\Keuangan\TagihanSiswa\TunggakanSiswaController::class)
+                    ->prefix("tunggakan-siswa")->name("tunggakan-siswa.")->group(function () {
+                        Route::get("/", "index")->name("index");
+                        Route::get("get-data", "getData")->name("get-data");
+                        Route::get("get-column", "getColumn")->name("get-column");
+                        Route::get("get-total", "getTotal")->name("get-total");
+                        Route::get("cetak-rekap", "cetak")->name("cetak-rekap");
+                    });
             });
 
             Route::prefix("kirim-wa")->name("kirim-wa.")->group(function () {

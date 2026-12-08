@@ -111,6 +111,11 @@
                                 <div data-i18n="Rekap Tagihan">Rekap Tagihan</div>
                             </a>
                         </li>
+                        <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/tunggakan-siswa*']) ? 'active' : '' }}">
+                            <a href="{{ route('admin.keuangan.tagihan-siswa.tunggakan-siswa.index') }}" class="menu-link">
+                                <div data-i18n="Tunggakan Siswa">Tunggakan Siswa</div>
+                            </a>
+                        </li>
                     </ul>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/kirim-wa*']) ? 'active open' : '' }}">
