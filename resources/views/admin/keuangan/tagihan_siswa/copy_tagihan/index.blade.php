@@ -108,6 +108,20 @@
                 </div>
 
                 <div class="row mb-3">
+                    <label for="mode" class="col-sm-3 col-form-label form-label">Mode</label>
+                    <div class="col-sm-9">
+                        <select class="form-select" id="mode" name="mode" data-control="select2"
+                                data-placeholder="Pilih mode">
+                            <option value="copy" selected>Salin biasa</option>
+                            <option value="pecah">Pecah tagihan (hanya DU &amp; PMB)</option>
+                        </select>
+                        <small class="text-muted" id="mode-help">
+                            Pecah: 1 tagihan DU/PMB yang berisi beberapa item dipisah jadi beberapa tagihan (per akun/post).
+                        </small>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
                     <label for="jenis" class="col-sm-3 col-form-label form-label">Jenis Tagihan</label>
                     <div class="col-sm-9">
                         <select class="form-select" id="jenis" name="jenis" data-control="select2">
@@ -139,6 +153,7 @@
                                     <th>Nama</th>
                                     <th>Kelas</th>
                                     <th>Nama Tagihan</th>
+                                    <th class="col-item" style="display:none">Item</th>
                                     <th class="text-end">Jumlah</th>
                                     <th>Thn Akademik</th>
                                     <th class="text-center">Status</th>
@@ -147,7 +162,7 @@
                             <tbody></tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <th colspan="5" class="text-end">Total</th>
+                                    <th colspan="6" class="text-end">Total</th>
                                     <th class="text-end" id="preview-total-nominal">Rp 0</th>
                                     <th colspan="2"></th>
                                 </tr>
@@ -221,8 +236,12 @@
 
             function showPreview(data) {
                 const rows = Array.isArray(data.rows) ? data.rows : [];
+                const isPecah = data.mode === 'pecah';
+                document.querySelectorAll('.col-item').forEach((el) => {
+                    el.style.display = isPecah ? '' : 'none';
+                });
                 if (rows.length === 0) {
-                    previewTbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Tidak ada tagihan yang cocok dengan filter.</td></tr>`;
+                    previewTbody.innerHTML = `<tr><td colspan="9" class="text-center text-muted py-3">Tidak ada tagihan yang cocok dengan filter.</td></tr>`;
                 } else {
                     previewTbody.innerHTML = rows.map((r, i) => {
                         const statusBadge = r.paidst == 1
@@ -235,6 +254,7 @@
                                 <td>${escapeHtml(r.nama ?? '')}</td>
                                 <td>${escapeHtml(r.kelas ?? '')}</td>
                                 <td>${escapeHtml(r.nama_tagihan ?? '')}</td>
+                                <td class="col-item" style="${isPecah ? '' : 'display:none'}">${escapeHtml(r.item ?? '-')}</td>
                                 <td class="text-end">${formatCurrency(r.billam)}</td>
                                 <td>${escapeHtml(r.bta ?? '')}</td>
                                 <td class="text-center">${statusBadge}</td>
@@ -269,21 +289,25 @@
 
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
+                const mode = String(document.getElementById('mode').value || 'copy');
+                const isPecah = mode === 'pecah';
                 const confirmFn = window.Swal
                     ? () => window.Swal.fire({
-                        title: 'Salin Tagihan?',
-                        text: 'Pastikan filter sudah benar. Tagihan baru akan dibuat untuk siswa yang cocok.',
+                        title: isPecah ? 'Pecah Tagihan?' : 'Salin Tagihan?',
+                        text: isPecah
+                            ? 'Tagihan DU/PMB akan dipecah per item menjadi beberapa tagihan baru.'
+                            : 'Pastikan filter sudah benar. Tagihan baru akan dibuat untuk siswa yang cocok.',
                         icon: 'question',
                         showCancelButton: true,
-                        confirmButtonText: 'Ya, salin',
+                        confirmButtonText: isPecah ? 'Ya, pecah' : 'Ya, salin',
                         cancelButtonText: 'Batal',
                     }).then(r => r.isConfirmed)
-                    : () => Promise.resolve(confirm('Salin tagihan untuk siswa yang cocok?'));
+                    : () => Promise.resolve(confirm(isPecah ? 'Pecah tagihan DU/PMB per item?' : 'Salin tagihan untuk siswa yang cocok?'));
 
                 confirmFn().then((ok) => {
                     if (!ok) return;
                     if (typeof loadingAlert === 'function') {
-                        loadingAlert('Menyalin tagihan, mohon tunggu...');
+                        loadingAlert(isPecah ? 'Memecah tagihan, mohon tunggu...' : 'Menyalin tagihan, mohon tunggu...');
                     }
 
                     fetch(copyUrl, {
