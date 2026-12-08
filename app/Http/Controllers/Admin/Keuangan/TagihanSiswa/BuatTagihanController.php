@@ -253,7 +253,7 @@ class BuatTagihanController extends Controller
             'tahun_angkatan' => ['required', 'regex:/^\d{4}\/\d{4}(?:\s*-\s*(GANJIL|GENAP))?$/'],
             'kelas' => ['required'],
             'siswa' => ['required', 'array', 'min:1'],
-            'fungsi' => ['required', 'regex:/^\d{6}$/'],
+            'fungsi' => ['required', 'regex:/^\d{4}(\d{2})?$/'],
             'nama_tagihan' => ['required', 'string'],
             'tagihan' => ['required', 'array', 'min:1'],
             'tagihan.*.tagihan' => ['required'],
@@ -361,8 +361,9 @@ class BuatTagihanController extends Controller
                         return response()->json(['message' => 'Post tidak ditemukan'], 422);
                     }
 
-                    $tahun = substr((string) $request->fungsi, 0, 4);
-                    $bulan = substr((string) $request->fungsi, 4, 2);
+                    $fungsi = preg_replace('/\D/', '', (string) $request->fungsi);
+                    $tahun = substr($fungsi, 0, 4);
+                    $bulan = strlen($fungsi) >= 6 ? substr($fungsi, 4, 2) : '00';
 
                     // Cari bill yang sama (CUSTID+BILLAC+BILLCD+BILLNM); jangan andalkan AA dari create
                     // karena model scctbill $incrementing=false.

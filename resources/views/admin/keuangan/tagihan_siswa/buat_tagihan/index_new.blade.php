@@ -885,9 +885,10 @@
             let partedTahunPelajaram = partTahunPelajaran[0].split("/");
 
             let periodeBulan = String($('#bulan').val() || '');
-            // Non-SPP "Tanpa bulan": BILLAC tetap diisi (bulan berjalan), nama tagihan tanpa suffix bulan
+            // Tanpa bulan: Fungsi/periode cukup tahun saja (mis. 2027)
             if (periodeBulan === '__none__') {
-                periodeBulan = String(new Date().getMonth() + 1).padStart(2, '0');
+                fungsi.val(partedTahunPelajaram[0]);
+                return;
             }
             if (!periodeBulan) {
                 fungsi.val('');
