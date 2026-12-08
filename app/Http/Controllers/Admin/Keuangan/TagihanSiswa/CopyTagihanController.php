@@ -384,7 +384,17 @@ class CopyTagihanController extends Controller
             return false;
         }
 
-        return (bool) preg_match('/(^|[^A-Z0-9])(DU|PMB)([^A-Z0-9]|$)/u', $n);
+        // DU = Daftar Ulang (mis. "DU", "BIAYA DAFTAR ULANG")
+        if (str_contains($n, 'DAFTAR ULANG') || str_contains($n, 'DAFTARULANG')) {
+            return true;
+        }
+
+        // PMB = Penerimaan Murid Baru
+        if (str_contains($n, 'PENERIMAAN MURID') || str_contains($n, 'PMB')) {
+            return true;
+        }
+
+        return (bool) preg_match('/(^|[^A-Z0-9])DU([^A-Z0-9]|$)/u', $n);
     }
 
     private function nextUrutan($custId): int
