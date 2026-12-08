@@ -43,7 +43,6 @@ class SaldoVirtualAccountController extends Controller
         return mst_sekolah::query()
             ->where(function ($q) use ($unit) {
                 $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$unit])
-                    ->orWhereRaw('TRIM(CAST(CODE02 AS CHAR)) = ?', [$unit])
                     ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
             })
             ->pluck('CODE01')
@@ -64,10 +63,10 @@ class SaldoVirtualAccountController extends Controller
         return mst_sekolah::query()
             ->where(function ($q) use ($trimmed) {
                 $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$trimmed])
-                    ->orWhereRaw('TRIM(CAST(CODE02 AS CHAR)) = ?', [$trimmed]);
+                    ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$trimmed]);
             })
-            ->get()
-            ->flatMap(fn($row) => [trim((string) $row->CODE01), trim((string) $row->CODE02)])
+            ->pluck('CODE01')
+            ->map(fn($code) => trim((string) $code))
             ->filter(fn($code) => $code !== '')
             ->unique()
             ->values()

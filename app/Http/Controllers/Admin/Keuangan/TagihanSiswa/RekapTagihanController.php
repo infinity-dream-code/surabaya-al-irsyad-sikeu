@@ -91,7 +91,6 @@ class RekapTagihanController extends Controller
         return mst_sekolah::query()
             ->where(function ($q) use ($unit) {
                 $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$unit])
-                    ->orWhereRaw('TRIM(CAST(CODE02 AS CHAR)) = ?', [$unit])
                     ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
             })
             ->pluck('CODE01')

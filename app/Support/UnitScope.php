@@ -25,8 +25,7 @@ class UnitScope
     }
 
     /**
-     * Filter siswa/tagihan by unit login (fid = CODE01).
-     * Juga cocokkan CODE02/DESC01 jika fid diisi nama unit.
+     * Filter siswa/tagihan by unit login (fid = scctcust.CODE01).
      */
     public static function applyCustScope($query, string $table = 'scctcust'): void
     {
@@ -36,13 +35,14 @@ class UnitScope
         }
 
         $query->where(function ($q) use ($table, $unit) {
-            $q->where($table . '.CODE01', $unit)
-                ->orWhere($table . '.CODE02', $unit)
+            $q->whereRaw('TRIM(CAST(' . $table . '.CODE01 AS CHAR)) = ?', [$unit])
                 ->orWhereRaw('UPPER(TRIM(' . $table . '.DESC01)) = UPPER(?)', [$unit]);
         });
     }
 
     /**
+     * mst_sekolah hanya punya CODE01 + DESC01 (tidak ada CODE02).
+     *
      * @return list<string>
      */
     public static function schoolCodes(): array
@@ -55,7 +55,6 @@ class UnitScope
         return mst_sekolah::query()
             ->where(function ($q) use ($unit) {
                 $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$unit])
-                    ->orWhereRaw('TRIM(CAST(CODE02 AS CHAR)) = ?', [$unit])
                     ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
             })
             ->pluck('CODE01')
