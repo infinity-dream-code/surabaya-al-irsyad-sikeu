@@ -40,7 +40,7 @@
             <td>{{ $tahunAka }}</td>
         </tr>
         <tr>
-            <td>SAMPAI TANGGAL</td>
+            <td>{{ $labelPeriode ?? 'SAMPAI TANGGAL' }}</td>
             <td>:</td>
             <td>{{ mb_strtoupper($sampaiTanggal) }}</td>
         </tr>

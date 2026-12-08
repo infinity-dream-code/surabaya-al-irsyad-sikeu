@@ -164,8 +164,8 @@ class TunggakanSiswaController extends Controller
             $tahunAka = '';
         }
 
-        $sampaiRaw = trim((string) $request->input('filter.sampai_tanggal', ''));
-        $sampai = $this->parseSampaiTanggal($sampaiRaw) ?? now()->endOfDay();
+        [$dari, $sampai, $modeTanggal] = $this->resolveTanggalFilter($request);
+        $sampai = $sampai ?? now()->endOfDay();
 
         $rows = $this->buildTunggakanQuery($request)
             ->select([
@@ -288,11 +288,18 @@ class TunggakanSiswaController extends Controller
             return response()->json(['message' => 'Data tunggakan kosong'], 422);
         }
 
+        $labelTanggal = $modeTanggal === 'range' && $dari
+            ? mb_strtoupper($dari->copy()->locale('id')->isoFormat('D MMMM YYYY')
+                . ' s/d '
+                . $sampai->copy()->locale('id')->isoFormat('D MMMM YYYY'))
+            : mb_strtoupper($sampai->copy()->locale('id')->isoFormat('D MMMM YYYY'));
+
         $pdf = Pdf::loadView('cetak.tunggakan-siswa', [
             'rows' => $ordered,
             'totals' => $totals,
             'tahunAka' => $tahunAka !== '' ? $tahunAka : '-',
-            'sampaiTanggal' => $sampai->copy()->locale('id')->isoFormat('D MMMM YYYY'),
+            'sampaiTanggal' => $labelTanggal,
+            'labelPeriode' => $modeTanggal === 'range' ? 'PERIODE' : 'SAMPAI TANGGAL',
             'tanggalSurat' => $sampai->copy()->locale('id')->isoFormat('D MMMM YYYY'),
             'domisili' => config('app.domisili', 'SURABAYA'),
             'instansi' => config('app.nama_instansi', 'Al Irsyad Surabaya'),
@@ -303,7 +310,7 @@ class TunggakanSiswaController extends Controller
 
     private function buildTunggakanQuery(Request $request)
     {
-        $sampai = $this->parseSampaiTanggal($request->input('filter.sampai_tanggal'));
+        [$dari, $sampai, $modeTanggal] = $this->resolveTanggalFilter($request);
 
         $query = scctbill::query()
             ->leftJoin('scctcust', 'scctcust.CUSTID', '=', 'scctbill.CUSTID')
@@ -337,7 +344,9 @@ class TunggakanSiswaController extends Controller
                 'scctcust.DESC04',
             ]);
 
-        if ($sampai) {
+        if ($modeTanggal === 'range' && $dari && $sampai) {
+            $query->whereBetween('scctbill.FTGLTagihan', [$dari->copy()->startOfDay(), $sampai]);
+        } elseif ($sampai) {
             $query->where(function ($q) use ($sampai) {
                 $q->whereNull('scctbill.FTGLTagihan')
                     ->orWhere('scctbill.FTGLTagihan', '<=', $sampai);
@@ -401,7 +410,29 @@ class TunggakanSiswaController extends Controller
         return trim((string) $val);
     }
 
-    private function parseSampaiTanggal($raw): ?Carbon
+    /**
+     * @return array{0:?Carbon,1:?Carbon,2:string} [dari, sampai, mode]
+     */
+    private function resolveTanggalFilter(Request $request): array
+    {
+        $mode = strtolower(trim((string) $request->input('filter.mode_tanggal', 'tunggal')));
+        if ($mode !== 'range') {
+            $mode = 'tunggal';
+        }
+
+        $sampai = $this->parseTanggal($request->input('filter.sampai_tanggal'), false);
+        $dari = $mode === 'range'
+            ? $this->parseTanggal($request->input('filter.dari_tanggal'), true)
+            : null;
+
+        if ($dari && $sampai && $dari->gt($sampai)) {
+            [$dari, $sampai] = [$sampai->copy()->startOfDay(), $dari->copy()->endOfDay()];
+        }
+
+        return [$dari, $sampai, $mode];
+    }
+
+    private function parseTanggal($raw, bool $startOfDay = false): ?Carbon
     {
         $raw = trim((string) $raw);
         if ($raw === '') {
@@ -410,14 +441,16 @@ class TunggakanSiswaController extends Controller
 
         foreach (['d-m-Y', 'd/m/Y', 'Y-m-d'] as $fmt) {
             try {
-                return Carbon::createFromFormat($fmt, $raw)->endOfDay();
+                $dt = Carbon::createFromFormat($fmt, $raw);
+                return $startOfDay ? $dt->startOfDay() : $dt->endOfDay();
             } catch (\Throwable $e) {
                 // try next
             }
         }
 
         try {
-            return Carbon::parse($raw)->endOfDay();
+            $dt = Carbon::parse($raw);
+            return $startOfDay ? $dt->startOfDay() : $dt->endOfDay();
         } catch (\Throwable $e) {
             return null;
         }

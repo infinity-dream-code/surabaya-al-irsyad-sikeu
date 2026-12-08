@@ -36,13 +36,28 @@
                     <div class="row">
                         <div class="col-lg-6">
                             <div class="mb-4">
+                                <label class="form-label" for="mode_tanggal">Mode Tanggal</label>
+                                <select class="form-select" id="mode_tanggal" name="filter[mode_tanggal]"
+                                        data-control="select2" data-placeholder="Pilih mode tanggal">
+                                    <option value="tunggal" selected>Tanggal tunggal (sampai tanggal)</option>
+                                    <option value="range">Range tanggal (dari – sampai)</option>
+                                </select>
+                            </div>
+                            <div class="mb-4" id="wrap-dari-tanggal" style="display:none;">
+                                <label class="form-label" for="dari_tanggal">Dari Tanggal</label>
+                                <input type="text" id="dari_tanggal" name="filter[dari_tanggal]"
+                                       class="form-control" placeholder="dd-mm-yyyy" autocomplete="off">
+                            </div>
+                            <div class="mb-4">
                                 <label class="form-label" for="sampai_tanggal">
                                     Sampai Tanggal <span class="text-danger">*</span>
                                 </label>
                                 <input type="text" id="sampai_tanggal" name="filter[sampai_tanggal]"
                                        class="form-control" placeholder="dd-mm-yyyy" autocomplete="off"
                                        value="{{ now()->format('d-m-Y') }}">
-                                <small class="text-muted">Tunggakan dihitung sampai tanggal ini (per tanggal).</small>
+                                <small class="text-muted" id="tanggal-help">
+                                    Mode tunggal: semua tunggakan sampai tanggal ini.
+                                </small>
                             </div>
                             <div class="mb-4">
                                 <label class="form-label" for="tahun_akademik">Tahun Pelajaran</label>
@@ -181,12 +196,40 @@
                 });
             }
 
-            $('#sampai_tanggal').datepicker({
+            $('#dari_tanggal, #sampai_tanggal').datepicker({
                 format: 'dd-mm-yyyy',
                 autoclose: true,
                 todayHighlight: true,
                 language: 'id',
             });
+
+            function syncModeTanggal() {
+                const mode = String($('#mode_tanggal').val() || 'tunggal');
+                const isRange = mode === 'range';
+                $('#wrap-dari-tanggal').toggle(isRange);
+                $('#tanggal-help').text(isRange
+                    ? 'Mode range: tunggakan dengan tanggal tagihan di antara Dari & Sampai.'
+                    : 'Mode tunggal: semua tunggakan sampai tanggal ini.');
+                if (!isRange) {
+                    $('#dari_tanggal').val('');
+                }
+            }
+            $('#mode_tanggal').on('change', syncModeTanggal);
+            syncModeTanggal();
+
+            function validateTanggal() {
+                if (!$('#sampai_tanggal').val()) {
+                    if (typeof warningAlert === 'function') warningAlert('Sampai Tanggal wajib diisi');
+                    else alert('Sampai Tanggal wajib diisi');
+                    return false;
+                }
+                if (String($('#mode_tanggal').val() || '') === 'range' && !$('#dari_tanggal').val()) {
+                    if (typeof warningAlert === 'function') warningAlert('Dari Tanggal wajib diisi untuk mode range');
+                    else alert('Dari Tanggal wajib diisi untuk mode range');
+                    return false;
+                }
+                return true;
+            }
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
@@ -194,17 +237,16 @@
                 const filterForm = $(`#${dtOptions.formId}`);
                 filterForm.on('submit', function (e) {
                     e.preventDefault();
-                    if (!$('#sampai_tanggal').val()) {
-                        if (typeof warningAlert === 'function') warningAlert('Sampai Tanggal wajib diisi');
-                        else alert('Sampai Tanggal wajib diisi');
-                        return;
-                    }
+                    if (!validateTanggal()) return;
                     dataReFilter(dtOptions.tableId);
                 });
                 filterForm.on('reset', function () {
                     setTimeout(function () {
+                        $('#mode_tanggal').val('tunggal').trigger('change');
+                        $('#dari_tanggal').val('');
                         $('#sampai_tanggal').val(@json(now()->format('d-m-Y')));
-                        select2.val(null).trigger('change');
+                        select2.not('#mode_tanggal').val(null).trigger('change');
+                        syncModeTanggal();
                         dataReFilter(dtOptions.tableId);
                     }, 0);
                 });
@@ -238,11 +280,7 @@
             }
 
             $('#btn-cetak-rekap').on('click', function () {
-                if (!$('#sampai_tanggal').val()) {
-                    if (typeof warningAlert === 'function') warningAlert('Sampai Tanggal wajib diisi');
-                    else alert('Sampai Tanggal wajib diisi');
-                    return;
-                }
+                if (!validateTanggal()) return;
                 if (typeof loadingAlert === 'function') {
                     loadingAlert('Membuat rekap tunggakan...');
                 }
