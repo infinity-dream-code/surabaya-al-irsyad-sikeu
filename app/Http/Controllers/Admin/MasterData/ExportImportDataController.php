@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\MasterData;
 use App\Http\Controllers\Controller;
 use App\Imports\MasterData\ImportDataSiswa;
 use App\Models\mst_kelas;
+use App\Models\mst_sekolah;
 use App\Models\mst_thn_aka;
 use App\Models\scctcust;
 use App\Models\ValidationMessage;
@@ -207,8 +208,9 @@ class ExportImportDataController extends Controller
 
                     $thn_aka = mst_thn_aka::where('thn_aka', $item['angkatan'])->first();
                     $kelas = mst_kelas::findForImport($item['unit'], $item['kelas'], $item['kelompok']);
+                    $sekolah = $kelas ? $this->resolveSekolahFromKelas($kelas) : null;
 
-                    if (!$thn_aka || !$kelas) {
+                    if (!$thn_aka || !$kelas || !$sekolah) {
                         Log::warning('export_import_data.validateData.missing_reference', [
                             'nis' => $item['nis'] ?? null,
                             'nodaftar' => $item['nodaftar'] ?? null,
@@ -216,14 +218,26 @@ class ExportImportDataController extends Controller
                             'unit' => $item['unit'] ?? null,
                             'kelas' => $item['kelas'] ?? null,
                             'kelompok' => $item['kelompok'] ?? null,
+                            'kelas_kelompok' => $kelas->kelompok ?? null,
                             'thn_aka_found' => (bool) $thn_aka,
                             'kelas_found' => (bool) $kelas,
+                            'sekolah_found' => (bool) $sekolah,
                         ]);
 
+                        $message = 'Silahkan periksa kembali kelas/thn_aka siswa (acuan unit/kelas/kelompok dari Master Kelas).';
+                        if ($kelas && !$sekolah) {
+                            $message = sprintf(
+                                'Sekolah tidak ditemukan di Master Sekolah untuk kelas unit %s (kode kelompok: %s). Pastikan mst_kelas.kelompok = mst_sekolah.CODE01.',
+                                $item['unit'] ?? '-',
+                                trim((string) ($kelas->kelompok ?? '')) ?: '-'
+                            );
+                        }
+
                         return response()->json([
-                            'message' => 'Silahkan periksa kembali kelas/thn_aka siswa (acuan unit/kelas/kelompok dari Master Kelas).',
+                            'message' => $message,
                             'thn_aka' => $thn_aka,
                             'kelas' => $kelas,
+                            'sekolah' => $sekolah,
                         ], 422);
                     }
 
@@ -244,12 +258,13 @@ class ExportImportDataController extends Controller
                             }
                         }
 
-                        scctcust::create($this->buildScctcustPayload($item, $kelas, $thn_aka));
+                        scctcust::create($this->buildScctcustPayload($item, $kelas, $thn_aka, $sekolah));
                     } else {
                         $existingCust->update($this->buildScctcustPayload(
                             $item,
                             $kelas,
                             $thn_aka,
+                            $sekolah,
                             $request->metode == '2',
                             $existingCust,
                         ));
@@ -265,9 +280,23 @@ class ExportImportDataController extends Controller
                     if (strlen((string) ($item['nis'] ?? '')) > 10) continue;
                     $existingCust = scctcust::where('NOCUST', $item['nis'])->first();
                     $kelas = mst_kelas::findForImport($item['unit'], $item['kelas'], $item['kelompok']);
+                    $sekolah = $kelas ? $this->resolveSekolahFromKelas($kelas) : null;
 
-                    if ($existingCust && $kelas) {
+                    if ($existingCust && $kelas && !$sekolah) {
+                        return response()->json([
+                            'message' => sprintf(
+                                'Sekolah tidak ditemukan di Master Sekolah untuk NIS %s (kode kelompok kelas: %s).',
+                                $item['nis'],
+                                trim((string) ($kelas->kelompok ?? '')) ?: '-'
+                            ),
+                        ], 422);
+                    }
+
+                    if ($existingCust && $kelas && $sekolah) {
                         $existingCust->update([
+                            'CODE01' => trim((string) $sekolah->CODE01),
+                            'DESC01' => trim((string) ($sekolah->DESC01 ?? '')) ?: config('app.nama_instansi'),
+                            'CODE02' => trim((string) ($item['unit'] ?? $kelas->unit ?? '')) ?: (string) $kelas->unit,
                             'DESC02' => $kelas->jenjang,
                             'CODE03' => $kelas->id,
                             'DESC03' => $kelas->kelas,
@@ -361,22 +390,40 @@ class ExportImportDataController extends Controller
         return $second !== '' ? $second : null;
     }
 
+    /**
+     * Ambil sekolah dari mst_kelas.kelompok (= mst_sekolah.CODE01).
+     */
+    private function resolveSekolahFromKelas(mst_kelas $kelas): ?mst_sekolah
+    {
+        $code = trim((string) ($kelas->kelompok ?? ''));
+        if ($code === '') {
+            return null;
+        }
+
+        return mst_sekolah::query()
+            ->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$code])
+            ->first();
+    }
+
     private function buildScctcustPayload(
         array $item,
         mst_kelas $kelas,
         mst_thn_aka $thn_aka,
+        mst_sekolah $sekolah,
         bool $metodeByNodaftar = false,
         ?scctcust $existingCust = null,
     ): array {
         $unitName = trim((string) ($item['unit'] ?? $kelas->unit ?? ''));
+        $schoolCode = trim((string) $sekolah->CODE01);
+        $schoolName = trim((string) ($sekolah->DESC01 ?? ''));
 
         $payload = [
             'NOCUST' => $item['nis'] ?? '-',
             'NMCUST' => $item['nama'],
             'NUM2ND' => $item['nodaftar'] ?? '-',
             'STCUST' => 1,
-            'CODE01' => '1',
-            'DESC01' => config('app.nama_instansi'),
+            'CODE01' => $schoolCode,
+            'DESC01' => $schoolName !== '' ? $schoolName : config('app.nama_instansi'),
             'CODE02' => $unitName !== '' ? $unitName : (string) $kelas->unit,
             'DESC02' => $kelas->jenjang,
             'CODE03' => $kelas->id,

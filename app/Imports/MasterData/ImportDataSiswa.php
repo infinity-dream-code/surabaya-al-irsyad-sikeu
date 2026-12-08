@@ -3,6 +3,7 @@
 namespace App\Imports\MasterData;
 
 use App\Models\mst_kelas;
+use App\Models\mst_sekolah;
 use App\Models\mst_thn_aka;
 use App\Models\scctcust;
 use Illuminate\Support\Collection;
@@ -106,6 +107,24 @@ class ImportDataSiswa implements WithMultipleSheets, ToCollection, WithHeadingRo
                     $rowData['kelas'],
                     $rowData['kelompok'],
                 );
+            } else {
+                $schoolCode = trim((string) ($matchedKelas->kelompok ?? ''));
+                $matchedSekolah = $schoolCode !== ''
+                    ? mst_sekolah::query()
+                        ->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$schoolCode])
+                        ->first()
+                    : null;
+
+                if (!$matchedSekolah) {
+                    $rowData['status'] = 0;
+                    if (!empty($status_ket)) {
+                        $status_ket .= ', ';
+                    }
+                    $status_ket .= sprintf(
+                        'Sekolah tidak ditemukan di Master Sekolah (CODE01: %s). Perbaiki mst_kelas.kelompok agar sama dengan mst_sekolah.CODE01.',
+                        $schoolCode !== '' ? $schoolCode : '-'
+                    );
+                }
             }
 
             $matchedThnAka = mst_thn_aka::where('thn_aka', $rowData['angkatan'])->first();
@@ -120,7 +139,6 @@ class ImportDataSiswa implements WithMultipleSheets, ToCollection, WithHeadingRo
                 );
             }
 
-            // Acuan unit/kelas/kelompok cukup dari mst_kelas (tanpa cek mst_sekolah).
             $rowData['keterangan'] = $status_ket;
             $processedData[] = $rowData;
         }
