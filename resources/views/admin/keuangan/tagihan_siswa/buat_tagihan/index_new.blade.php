@@ -196,7 +196,7 @@
                         <div class="col order-6">
                             <div class="row d-flex align-items-center">
                                 <div class="col-3">
-                                    <label class="form-label required" for="bulan">
+                                    <label class="form-label required" for="bulan" id="label-bulan">
                                         Bulan
                                     </label>
                                 </div>
@@ -204,6 +204,7 @@
                                     <select class="form-select" id="bulan" name="bulan"
                                             data-control="select2" data-placeholder="Pilih bulan">
                                         <option value=""></option>
+                                        <option value="__none__">Tanpa bulan</option>
                                         <option value="07">Juli</option>
                                         <option value="08">Agustus</option>
                                         <option value="09">September</option>
@@ -588,9 +589,21 @@
                     errorAlert('Nama Tagihan wajib dipilih (contoh: SPP). Detail akun dipilih di tabel bawah.');
                     return;
                 }
-                if (!$('#bulan').val() || !$('#fungsi').val()) {
-                    errorAlert('Bulan wajib dipilih agar Nama Tagihan tersusun (contoh: SPP Mei).');
+                const bulanVal = String($('#bulan').val() || '');
+                if (isSppNamaTagihan()) {
+                    if (!bulanVal || bulanVal === '__none__' || !$('#fungsi').val()) {
+                        errorAlert('Untuk SPP, Bulan wajib dipilih agar Nama Tagihan tersusun (contoh: SPP Mei).');
+                        return;
+                    }
+                } else if (!bulanVal) {
+                    errorAlert('Pilih Bulan, atau pilih "Tanpa bulan" jika nama tagihan tidak memakai bulan.');
                     return;
+                } else if (!$('#fungsi').val()) {
+                    createPeriode();
+                    if (!$('#fungsi').val()) {
+                        errorAlert('Tahun pelajaran wajib dipilih agar periode tagihan terisi.');
+                        return;
+                    }
                 }
 
                 let url = '{{route('admin.keuangan.tagihan-siswa.buat-tagihan.store')}}';
@@ -800,6 +813,7 @@
 
             $('#nama_tagihan').on('change', function (e) {
                 syncBulanFromNamaTagihan();
+                toggleBulanRequirement();
                 createPeriode()
             })
 
@@ -807,8 +821,32 @@
                 createPeriode()
             })
 
+            toggleBulanRequirement();
             createPeriode()
         });
+
+        function isSppNamaTagihan() {
+            const nama = String($('#nama_tagihan').val() || '').trim().toUpperCase();
+            return nama === 'SPP' || nama.startsWith('SPP ') || /(^|[^A-Z])SPP([^A-Z]|$)/.test(nama);
+        }
+
+        function toggleBulanRequirement() {
+            const $label = $('#label-bulan');
+            const $bulan = $('#bulan');
+            const current = String($bulan.val() || '');
+
+            if (isSppNamaTagihan()) {
+                $label.addClass('required');
+                if (current === '__none__') {
+                    $bulan.val('').trigger('change.select2');
+                }
+            } else {
+                $label.removeClass('required');
+                if (!current) {
+                    $bulan.val('__none__').trigger('change.select2');
+                }
+            }
+        }
 
         function syncBulanFromNamaTagihan() {
             const bulanDariNama = {
@@ -846,8 +884,11 @@
             }
             let partedTahunPelajaram = partTahunPelajaran[0].split("/");
 
-            // Jangan auto isi dari bulan sekarang. Harus pilih Bulan (atau tertanam di nama tagihan).
             let periodeBulan = String($('#bulan').val() || '');
+            // Non-SPP "Tanpa bulan": BILLAC tetap diisi (bulan berjalan), nama tagihan tanpa suffix bulan
+            if (periodeBulan === '__none__') {
+                periodeBulan = String(new Date().getMonth() + 1).padStart(2, '0');
+            }
             if (!periodeBulan) {
                 fungsi.val('');
                 return;

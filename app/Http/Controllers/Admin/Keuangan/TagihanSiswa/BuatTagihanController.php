@@ -305,8 +305,19 @@ class BuatTagihanController extends Controller
 
         // BILLNM = Nama Tagihan (+ bulan), mis. "SPP Mei"
         // Detail akun (mis. "Testing") tetap di scctbill_detail.KodePost
-        $bulanKode = $request->input('bulan') ?: substr((string) $request->fungsi, 4, 2);
+        // Non-SPP boleh "Tanpa bulan" (__none__) → BILLNM tanpa suffix bulan
         $baseNama = $this->resolveBillNmBase($request);
+        $bulanInput = trim((string) $request->input('bulan', ''));
+        $tanpaBulan = $bulanInput === '' || $bulanInput === '__none__' || $bulanInput === '00';
+        $isSpp = (bool) preg_match('/\bSPP\b/iu', $baseNama);
+
+        if ($isSpp && $tanpaBulan) {
+            return response()->json([
+                'message' => 'Untuk SPP, Bulan wajib dipilih agar Nama Tagihan tersusun (contoh: SPP Mei).',
+            ], 422);
+        }
+
+        $bulanKode = $tanpaBulan ? null : $bulanInput;
         $billNm = BillNamaHelper::compose($baseNama, $bulanKode);
         if ($billNm === '') {
             return response()->json(['message' => 'Nama tagihan wajib diisi'], 422);
