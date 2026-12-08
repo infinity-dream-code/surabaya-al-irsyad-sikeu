@@ -14,9 +14,11 @@ use App\Models\ValidationMessage;
 use App\Support\BillNamaHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class BuatTagihanController extends Controller
 {
@@ -403,6 +405,8 @@ class BuatTagihanController extends Controller
                 }
             }
             $db->commit();
+            // Invalidate cache Data Tagihan supaya PMB/tagihan baru langsung muncul (bukan stuck di count lama)
+            Cache::increment(Str::slug('data_tagihan') . '_cache_version');
             return response()->json(['message' => 'Tagihan telah dibuat']);
         } catch (\Throwable $e) {
             $db->rollBack();
