@@ -9,6 +9,7 @@ use App\Models\mst_sekolah;
 use App\Models\mst_thn_aka;
 use App\Models\scctcust;
 use App\Models\ValidationMessage;
+use App\Support\UnitScope;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
@@ -34,7 +35,153 @@ class ExportImportDataController extends Controller
         $data['columnsUrl'] = route('admin.master-data.export-import-data.get-column');
         $data['datasUrl'] = route('admin.master-data.export-import-data.get-data');
 
+        $kelasQuery = mst_kelas::query()->select(['id', 'kelas', 'jenjang', 'unit', 'kelompok']);
+        UnitScope::applyKelasScope($kelasQuery);
+        $data['kelas'] = $kelasQuery
+            ->orderByRaw("
+                CASE
+                    WHEN unit LIKE '%SD%' THEN 1
+                    WHEN unit LIKE '%SMP%' THEN 2
+                    WHEN unit LIKE '%SMA%' THEN 3
+                    ELSE 4
+                END
+            ")
+            ->orderByRaw("CASE WHEN jenjang REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, jenjang")
+            ->orderBy('kelas')
+            ->get();
+        $data['thn_aka'] = mst_thn_aka::orderBy('thn_aka', 'desc')->get();
+
         return view('admin.master_data.export_import_data.index', $data);
+    }
+
+    /**
+     * Cek cepat apakah NIS sudah dipakai.
+     */
+    public function checkNis(Request $request)
+    {
+        $nis = trim((string) $request->query('nis', ''));
+        if ($nis === '' || !ctype_digit($nis)) {
+            return response()->json([
+                'exists' => false,
+                'message' => '',
+            ]);
+        }
+
+        $siswa = scctcust::query()
+            ->select(['NOCUST', 'NMCUST'])
+            ->where('NOCUST', $nis)
+            ->first();
+
+        if (!$siswa) {
+            return response()->json([
+                'exists' => false,
+                'message' => 'NIS tersedia.',
+            ]);
+        }
+
+        return response()->json([
+            'exists' => true,
+            'message' => 'NIS sudah dipakai' . ($siswa->NMCUST ? ' oleh ' . $siswa->NMCUST : '') . '.',
+            'nama' => $siswa->NMCUST,
+        ]);
+    }
+
+    /**
+     * Tambah 1 baris siswa ke preview (format sama kolom Excel), sebelum Simpan Data.
+     */
+    public function storeManual(Request $request)
+    {
+        $request->validate(
+            [
+                'nama' => ['required', 'string', 'max:100'],
+                'id_kelas' => ['required'],
+                'angkatan' => ['required', 'string'],
+                'nis' => ['required', 'numeric'],
+                'nodaftar' => ['nullable', 'numeric'],
+                'gender' => ['nullable', 'string', 'max:20'],
+                'alamat' => ['nullable', 'string', 'max:255'],
+                'ortu' => ['nullable', 'string', 'max:100'],
+            ],
+            ValidationMessage::messages(),
+            array_merge(ValidationMessage::attributes(), [
+                'nama' => 'Nama',
+                'id_kelas' => 'Kelas',
+                'angkatan' => 'Angkatan',
+                'nis' => 'NIS',
+                'nodaftar' => 'No Pendaftaran',
+                'gender' => 'Jenis Kelamin',
+                'alamat' => 'Alamat',
+                'ortu' => 'Ortu / Wali',
+            ])
+        );
+
+        $nis = trim((string) ($request->nis ?? ''));
+        $nodaftar = trim((string) ($request->nodaftar ?? ''));
+
+        $kelasQuery = mst_kelas::query()->where('id', $request->id_kelas);
+        UnitScope::applyKelasScope($kelasQuery);
+        $kelas = $kelasQuery->first();
+        if (!$kelas) {
+            return response()->json(['message' => 'Kelas tidak ditemukan, silahkan muat ulang halaman.'], 422);
+        }
+
+        $sekolah = $this->resolveSekolahFromKelas($kelas);
+        if (!$sekolah) {
+            return response()->json([
+                'message' => sprintf(
+                    'Sekolah tidak ditemukan di Master Sekolah (CODE01: %s). Perbaiki mst_kelas.kelompok agar sama dengan mst_sekolah.CODE01.',
+                    trim((string) ($kelas->kelompok ?? '')) ?: '-'
+                ),
+            ], 422);
+        }
+
+        $angkatan = trim((string) $request->angkatan);
+        if (!mst_thn_aka::where('thn_aka', $angkatan)->exists()) {
+            return response()->json([
+                'message' => "Angkatan tidak ditemukan ({$angkatan}). Buat dulu di Tahun Akademik.",
+                'errors' => ['angkatan' => ["Angkatan tidak ditemukan ({$angkatan})."]],
+            ], 422);
+        }
+
+        $rowData = [
+            'nis' => $nis !== '' ? $nis : null,
+            'nodaftar' => $nodaftar !== '' ? $nodaftar : null,
+            'nama' => trim((string) $request->nama),
+            'unit' => trim((string) ($kelas->unit ?? '')),
+            'kelas' => trim((string) ($kelas->jenjang ?? '')),
+            'kelompok' => trim((string) ($kelas->kelas ?? '')),
+            'angkatan' => $angkatan,
+            'gender' => trim((string) ($request->gender ?? '')) ?: null,
+            'alamat' => trim((string) ($request->alamat ?? '')) ?: null,
+            'ortu' => trim((string) ($request->ortu ?? '')) ?: null,
+            'status' => 1,
+            'keterangan' => null,
+        ];
+
+        $statusKet = null;
+        if ($rowData['nis'] && scctcust::where('NOCUST', $rowData['nis'])->exists()) {
+            $rowData['status'] = 2;
+            $statusKet = "Siswa dengan NIS {$rowData['nis']} sudah ada, data akan diupdate";
+        }
+        if ($rowData['nodaftar'] && scctcust::where('NUM2ND', $rowData['nodaftar'])->exists()) {
+            $rowData['status'] = 2;
+            $statusKet = $statusKet
+                ? $statusKet . ", Siswa dengan nodaftar {$rowData['nodaftar']} sudah ada, data akan diupdate"
+                : "Siswa dengan nodaftar {$rowData['nodaftar']} sudah ada, data akan diupdate";
+        }
+        $rowData['keterangan'] = $statusKet;
+
+        $cached = Cache::get($this->cacheKey, []);
+        if (!is_array($cached)) {
+            $cached = [];
+        }
+        $cached[] = $rowData;
+        Cache::put($this->cacheKey, $cached, now()->addMinutes(60));
+
+        return response()->json([
+            'message' => 'Siswa ditambahkan ke daftar preview. Klik Simpan Data untuk menyimpan ke database.',
+            'data' => $rowData,
+        ], 200);
     }
 
     public function getColumn()

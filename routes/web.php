@@ -87,6 +87,8 @@ Route::prefix("admin")
                 ->group(function () {
                     Route::get("get-data", "getData")->name("get-data");
                     Route::get("get-column", "getColumn")->name("get-column");
+                    Route::get("check-nis", "checkNis")->name("check-nis");
+                    Route::post("store-manual", "storeManual")->name("store-manual");
                     Route::post("validate-data", "validateData")->name("validate-data");
                     Route::get("clear-data", "clearData")->name("clear-data");
                     Route::resource("", \App\Http\Controllers\Admin\MasterData\ExportImportDataController::class)->parameters(["" => "id"]);
