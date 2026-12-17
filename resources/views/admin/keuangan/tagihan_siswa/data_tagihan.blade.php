@@ -347,7 +347,7 @@
 
     <script src="{{asset('main/libs/select2/select2.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261207"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261217-total-export"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
 
@@ -392,6 +392,8 @@
             pdfMargins: [10, 14, 10, 14],
             pdfFontSize: 6,
             pdfHeaderFontSize: 7,
+            excelCurrencyTotal: true,
+            pdfCurrencyTotal: true,
         };
 
         const modalDeleteElement = document.getElementById('modal-delete');

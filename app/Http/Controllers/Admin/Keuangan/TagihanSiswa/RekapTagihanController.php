@@ -536,6 +536,7 @@ class RekapTagihanController extends Controller
         $this->applyUnitScope($query);
 
         $totalFiltered = (clone $query)->count();
+        $totalTagihan = (float) (clone $query)->sum('scctbill.BILLAM');
 
         $effectiveRowPerPage = $rowperpage === 'poll' ? $totalFiltered : (int) $rowperpage;
         $records = (clone $query)
@@ -566,6 +567,9 @@ class RekapTagihanController extends Controller
             "recordsTotal" => $totalFiltered,
             "recordsFiltered" => $totalFiltered,
             "data" => $records->toArray(),
+            'totals' => [
+                'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
+            ],
         );
         return response()->json($response);
     }

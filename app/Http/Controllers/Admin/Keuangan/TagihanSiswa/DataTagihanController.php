@@ -780,25 +780,24 @@ class DataTagihanController extends Controller
             })
             ->values()
             ->all();
+
+        $totalTagihan = $this->sumFilteredTagihan($request);
+
         $response = array(
             "draw" => intval($draw),
             "recordsTotal" => $totalRecords ?? 0,
             "recordsFiltered" => $totalRecordswithFilter ?? 0,
             "data" => $records ?? [],
+            'totals' => [
+                'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
+            ],
         );
         return response()->json($response);
     }
 
     public function getTotal(Request $request)
     {
-        ['query' => $query, 'filter' => $filter, 'searchValue' => $searchValue] = $this->buildFilteredBillQuery($request);
-
-        $cacheKey = CacheHandler::cacheKey($this->cacheKey, 'sum_tagihan', $filter, $searchValue);
-        $totalTagihan = (float) Cache::remember(
-            $cacheKey,
-            now()->addMinutes(10),
-            fn() => (clone $query)->sum('scctbill.BILLAM')
-        );
+        $totalTagihan = $this->sumFilteredTagihan($request);
 
         return response()->json([
             'totalTagihan' => $totalTagihan,
@@ -806,6 +805,19 @@ class DataTagihanController extends Controller
                 'tagihan' => ['location' => 8, 'value' => $totalTagihan, 'columnType' => 'currency'],
             ],
         ]);
+    }
+
+    private function sumFilteredTagihan(Request $request): float
+    {
+        ['query' => $query, 'filter' => $filter, 'searchValue' => $searchValue] = $this->buildFilteredBillQuery($request);
+
+        $cacheKey = CacheHandler::cacheKey($this->cacheKey, 'sum_tagihan', $filter, $searchValue);
+
+        return (float) Cache::remember(
+            $cacheKey,
+            now()->addMinutes(10),
+            fn () => (clone $query)->sum('scctbill.BILLAM')
+        );
     }
 
     /**

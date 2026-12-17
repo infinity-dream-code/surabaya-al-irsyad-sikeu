@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin\Keuangan\TagihanSiswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\mst_kelas;
+use App\Models\mst_sekolah;
 use App\Models\mst_tagihan;
 use App\Models\mst_thn_aka;
 use App\Models\scctbill;
 use App\Models\scctcust;
+use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -46,9 +48,22 @@ class TunggakanSiswaController extends Controller
             ->whereNotNull('thn_aka')
             ->orderBy('thn_aka', 'desc')
             ->get();
-        $data['kelas'] = mst_kelas::when($this->sekolah, fn ($q) => $q->where('unit', $this->sekolah))
+        $kelasQuery = mst_kelas::query();
+        UnitScope::applyKelasScope($kelasQuery);
+        $data['kelas'] = $kelasQuery
             ->orderByRaw("CASE WHEN kelas REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, kelas")
             ->get();
+
+        $sekolahQuery = mst_sekolah::query()->select(['CODE01', 'DESC01'])->orderBy('DESC01');
+        $schoolCodes = UnitScope::schoolCodes();
+        if (!empty($schoolCodes)) {
+            $sekolahQuery->where(function ($q) use ($schoolCodes) {
+                foreach ($schoolCodes as $code) {
+                    $q->orWhereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$code]);
+                }
+            });
+        }
+        $data['sekolahList'] = $sekolahQuery->get();
 
         return view('admin.keuangan.tagihan_siswa.tunggakan_siswa.index', $data);
     }
@@ -193,8 +208,13 @@ class TunggakanSiswaController extends Controller
 
         // Jumlah siswa aktif per grup
         $siswaQuery = scctcust::query()->where('STCUST', 1);
-        if (!blank($this->sekolah)) {
-            $siswaQuery->where('CODE02', $this->sekolah);
+        UnitScope::applyCustScope($siswaQuery);
+        if ($sekolah = $this->filterValue($request, 'sekolah')) {
+            $siswaQuery->where(function ($q) use ($sekolah) {
+                $q->whereRaw('TRIM(CAST(CODE01 AS CHAR)) = ?', [$sekolah])
+                    ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$sekolah])
+                    ->orWhereRaw('UPPER(TRIM(CODE02)) = UPPER(?)', [$sekolah]);
+            });
         }
         if ($angkatan = $this->filterValue($request, 'angkatan')) {
             $siswaQuery->where('DESC04', $angkatan);
@@ -353,8 +373,14 @@ class TunggakanSiswaController extends Controller
             });
         }
 
-        if (!blank($this->sekolah)) {
-            $query->where('scctcust.CODE02', $this->sekolah);
+        UnitScope::applyCustScope($query);
+
+        if ($sekolah = $this->filterValue($request, 'sekolah')) {
+            $query->where(function ($q) use ($sekolah) {
+                $q->whereRaw('TRIM(CAST(scctcust.CODE01 AS CHAR)) = ?', [$sekolah])
+                    ->orWhereRaw('UPPER(TRIM(scctcust.DESC01)) = UPPER(?)', [$sekolah])
+                    ->orWhereRaw('UPPER(TRIM(scctcust.CODE02)) = UPPER(?)', [$sekolah]);
+            });
         }
 
         if ($tahun = $this->filterValue($request, 'tahun_akademik')) {

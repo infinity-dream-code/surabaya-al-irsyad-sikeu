@@ -298,7 +298,7 @@
 @section('script')
      <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-     <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}"></script>
+     <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261217-total-export"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -330,6 +330,8 @@
             pdfFontSize: 6,
             pdfHeaderFontSize: 7,
             pdfMargins: [8, 12, 8, 12],
+            excelCurrencyTotal: true,
+            pdfCurrencyTotal: true,
         };
 
         let columnsUrl = '{{($columnsUrl??null)}}';

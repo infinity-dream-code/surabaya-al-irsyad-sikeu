@@ -85,6 +85,20 @@
                         </div>
                         <div class="col-lg-6">
                             <div class="mb-4">
+                                <label class="form-label" for="filter[sekolah]">Sekolah</label>
+                                <select class="form-select" id="filter[sekolah]" name="filter[sekolah]"
+                                        data-control="select2" data-placeholder="Pilih Sekolah">
+                                    <option value="all">Semua</option>
+                                    @isset($sekolahList)
+                                        @foreach($sekolahList as $item)
+                                            <option value="{{ $item->CODE01 }}">
+                                                {{ $item->DESC01 ?: $item->CODE01 }}
+                                            </option>
+                                        @endforeach
+                                    @endisset
+                                </select>
+                            </div>
+                            <div class="mb-4">
                                 <label class="form-label" for="filter[angkatan]">Angkatan</label>
                                 <select class="form-select" id="filter[angkatan]" name="filter[angkatan]"
                                         data-control="select2" data-placeholder="Pilih Angkatan">
